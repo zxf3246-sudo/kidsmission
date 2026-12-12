@@ -2065,21 +2065,17 @@
 
 <div class="modal-overlay" id="cloudModal">
   <div class="modal" style="max-width:520px;">
-    <h3><span>☁️</span><span>GitHub Gist 云同步配置</span></h3>
+    <h3><span>☁️</span><span>云端同步配置</span></h3>
     <div class="cloud-config-body">
       <ol>
-        <li>前往 <a href="https://github.com/settings/tokens" target="_blank">GitHub Personal Access Tokens</a> 创建令牌（classic）</li>
-        <li>勾选权限：<code>gist</code></li>
-        <li>将令牌粘贴到下方输入框，Gist ID 留空则首次上传时自动创建</li>
-        <li>保存配置后点击「上传」即可同步到云端；其他设备打开本页，配置同一令牌与 Gist ID 即可拉取</li>
+        <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">创建 Fine-grained token</a>（有效期建议 90 天）</li>
+        <li>Repository access 选 <code>Only select repositories</code>，只勾 <code>zxf3246-sudo/kidsmission</code></li>
+        <li>Permissions → <code>Contents</code> 选 <code>Read and write</code>，其余保持 No access</li>
+        <li>生成后粘贴到下方保存。Token 只存在本机浏览器里，不会写进网页；其他设备各配置一次即可</li>
       </ol>
       <div class="input-group">
         <label>GitHub Token</label>
-        <input type="password" id="githubToken" placeholder="ghp_..." autocomplete="off">
-      </div>
-      <div class="input-group">
-        <label>Gist ID（可选，留空将自动创建）</label>
-        <input type="text" id="gistIdInput" placeholder="如：abc123def456..." autocomplete="off">
+        <input type="password" id="githubToken" placeholder="github_pat_..." autocomplete="off">
       </div>
       <div class="gist-id-display" id="gistIdDisplay" style="display:none;">
         <strong>当前绑定 Gist ID：</strong><span id="gistIdShow"></span>
@@ -8620,8 +8616,10 @@ function acceptRec(idx) {
 }
 
 // ============ 云端同步（GitHub 仓库文件） ============
-// 🔴 共享同步配置 - 所有人打开自动连接
-const SHARED_GH_TOKEN = 'ghp_' + 'LMe4GsfwKCmKRMbucaei8OuwIim9nm4WrcJ1';
+// 🔴 安全：此处不再硬编码任何 Token。页面部署在公开的 GitHub Pages 上，写死密钥等于公开泄露。
+// Token 只保存在各自设备的浏览器 localStorage 中（点底部「☁ 配置」填写一次）。
+// 读取云端数据不需要 Token（公开仓库），只有「上传」需要。
+const SHARED_GH_TOKEN = '';
 const SHARED_REPO = 'zxf3246-sudo/kidsmission';
 const SHARED_DATA_FILE = 'data/sanwa_tasks.json';
 const CLOUD_KEY = 'sanwa_cloud_config';
@@ -8842,16 +8840,18 @@ async function uploadToGist(opts) {
 // 从 GitHub 仓库拉取（带冲突解决）
 async function pullFromGist() {
   const cfg = loadCloudConfig();
-  if (!cfg.token || !cfg.repo || !cfg.dataFile) {
+  if (!cfg.repo || !cfg.dataFile) {
     showToast('⚠ 云端配置不完整');
     openCloudModal();
     return;
   }
   showSyncProgress('正在从云端拉取...');
   try {
+    const pullHeaders = { 'Accept': 'application/vnd.github+json' };
+    if (cfg.token) pullHeaders['Authorization'] = 'token ' + cfg.token;
     const resp = await fetch(
       `https://api.github.com/repos/${cfg.repo}/contents/${cfg.dataFile}`,
-      { headers: { 'Authorization': 'token ' + cfg.token, 'Accept': 'application/vnd.github+json' } }
+      { headers: pullHeaders }
     );
     if (!resp.ok) {
       if (resp.status === 404) {
@@ -9117,11 +9117,14 @@ function anyInputFocused() {
 
 async function autoPullFromCloud() {
   const cfg = loadCloudConfig();
-  if (!cfg.token || !cfg.repo || !cfg.dataFile) return;
+  if (!cfg.repo || !cfg.dataFile) return;
 
+  // 公开仓库：不带 Token 也能读（只有上传需要 Token）
+  const autoHeaders = {};
+  if (cfg.token) autoHeaders['Authorization'] = 'Bearer ' + cfg.token;
   const resp = await fetch(
     `https://api.github.com/repos/${cfg.repo}/contents/${cfg.dataFile}`,
-    { headers: { 'Authorization': 'Bearer ' + cfg.token } }
+    { headers: autoHeaders }
   );
   if (!resp.ok) return;
   const data = await resp.json();
@@ -9441,4 +9444,3 @@ uploadToGist = async function() {
 function closeDataMenu(){ const m = document.getElementById('dataMenuMask'); if (m) m.classList.remove('show'); }
 </script>
 </body></html>
-
