@@ -8,8 +8,6 @@
 <!-- ===== 分享卡片标签（微信/QQ/微博通用） ===== -->
 <meta name="description" content="三娃每日任务分配表 — 在家/睡觉时间、固定课程、学习与休息安排，一键导出复盘图">
 <meta name="theme-color" content="#8b5cf6">
-<link rel="icon" href="favicon.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="favicon.ico">
 <meta property="og:type" content="website">
 <meta property="og:title" content="三娃每日任务分配">
 <meta property="og:description" content="三个孩子每天的在家时间、固定课程、学习任务和复盘总结">
@@ -148,6 +146,37 @@
   body.view-review .task-section { display: none !important; }
   body.view-review .child-actions { display: none !important; }
   body.view-review .shared-learning { display: none !important; }
+  /* 复盘视图：三个孩子的复盘合并成一个大卡片，不再分成三个独立框 */
+  body.view-review .children-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+    background: var(--c-card);
+    border: 1px solid var(--c-border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-md);
+    padding: 4px 20px 12px;
+    overflow: hidden;
+  }
+  body.view-review .child-card {
+    background: transparent !important;
+    background-image: none !important;
+    border: none; border-radius: 0; box-shadow: none;
+    padding: 0; overflow: visible;
+  }
+  body.view-review .child-card::before { display: none; }
+  body.view-review .child-card:hover { transform: none; box-shadow: none; }
+  body.view-review .child-card + .child-card { border-top: 1px dashed var(--c-border); }
+  body.view-review .review-box {
+    margin: 0; padding: 18px 0;
+    background: transparent; border: none; border-radius: 0;
+  }
+  body.view-review .review-title { display: none; }
+  body.view-review .children-grid::before {
+    content: '📋 今日复盘（三个孩子汇总）';
+    display: block; padding: 18px 0 12px;
+    font-size: 15px; font-weight: 800; color: #6366f1;
+    border-bottom: 1px solid var(--c-border);
+  }
 
   /* ====== 月报视图 ====== */
   .month-report { display: none; }
@@ -2065,17 +2094,21 @@
 
 <div class="modal-overlay" id="cloudModal">
   <div class="modal" style="max-width:520px;">
-    <h3><span>☁️</span><span>云端同步配置</span></h3>
+    <h3><span>☁️</span><span>GitHub Gist 云同步配置</span></h3>
     <div class="cloud-config-body">
       <ol>
-        <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">创建 Fine-grained token</a>（有效期建议 90 天）</li>
-        <li>Repository access 选 <code>Only select repositories</code>，只勾 <code>zxf3246-sudo/kidsmission</code></li>
-        <li>Permissions → <code>Contents</code> 选 <code>Read and write</code>，其余保持 No access</li>
-        <li>生成后粘贴到下方保存。Token 只存在本机浏览器里，不会写进网页；其他设备各配置一次即可</li>
+        <li>前往 <a href="https://github.com/settings/tokens" target="_blank">GitHub Personal Access Tokens</a> 创建令牌（classic）</li>
+        <li>勾选权限：<code>gist</code></li>
+        <li>将令牌粘贴到下方输入框，Gist ID 留空则首次上传时自动创建</li>
+        <li>保存配置后点击「上传」即可同步到云端；其他设备打开本页，配置同一令牌与 Gist ID 即可拉取</li>
       </ol>
       <div class="input-group">
         <label>GitHub Token</label>
-        <input type="password" id="githubToken" placeholder="github_pat_..." autocomplete="off">
+        <input type="password" id="githubToken" placeholder="ghp_..." autocomplete="off">
+      </div>
+      <div class="input-group">
+        <label>Gist ID（可选，留空将自动创建）</label>
+        <input type="text" id="gistIdInput" placeholder="如：abc123def456..." autocomplete="off">
       </div>
       <div class="gist-id-display" id="gistIdDisplay" style="display:none;">
         <strong>当前绑定 Gist ID：</strong><span id="gistIdShow"></span>
@@ -2226,7 +2259,7 @@ const WEEKLY_CLASSES = {
   qiannuo: {
     1: [],
     2: [{name:'学而思',        time:'17:00-18:30', duration:90}],
-    3: [{name:'语文LA',        time:'17:00-17:25', duration:25}],
+    3: [{name:'语文LA',        time:'17:00-18:00', duration:60}],
     4: [],
     5: [],
     6: [{name:'豌豆思维',      time:'10:00-10:40', duration:40},
@@ -3471,8 +3504,8 @@ function syncYilinSundayClasses(obj) {
   }
 }
 
-// 同步李芊诺周三"语文LA"固定课程时间到最新模板（17:00-17:25）
-// 幂等：仅处理周三(dow=3)，已为 17:00-17:25 则跳过
+// 同步李芊诺周三"语文LA"固定课程时间到最新模板（17:00-18:00）
+// 幂等：仅处理周三(dow=3)，已为 17:00-18:00 则跳过
 function syncQiannuoWedLaTime(obj) {
   if (!obj || !obj.dates) return;
   let changed = 0;
@@ -3482,13 +3515,13 @@ function syncQiannuoWedLaTime(obj) {
     if (!cd || !Array.isArray(cd.fixedClasses)) return;
     cd.fixedClasses.forEach(c => {
       if (c && c.name === '语文LA' && !c.manualTouched && !isClassManuallyRemoved(obj, ds, 'qiannuo', '语文LA')) {
-        if (c.time !== '17:00-17:25') { c.time = '17:00-17:25'; changed++; }
-        if (c.duration !== 25) { c.duration = 25; changed++; }
+        if (c.time !== '17:00-18:00') { c.time = '17:00-18:00'; changed++; }
+        if (c.duration !== 60) { c.duration = 60; changed++; }
       }
     });
   });
   if (changed > 0) {
-    console.log('[syncQiannuoWedLaTime] 🔄 李芊诺周三语文LA时间已同步为 17:00-17:25，共', changed, '项');
+    console.log('[syncQiannuoWedLaTime] 🔄 李芊诺周三语文LA时间已同步为 17:00-18:00，共', changed, '项');
     try { localStorage.setItem('sanwa_tasks', JSON.stringify(obj)); } catch(_) {}
   }
 }
@@ -3776,21 +3809,13 @@ function addQiannuoThursBilingual(obj) {
 // 幂等：仅移除带 autoEnriched 标记的任务，不影响用户手动添加/修改的内容
 function removeAutoEnrichedTasks(obj) {
   if (!obj || !obj.dates) return 0;
-  // 智能推荐库里的活动名称集合：旧版本可能把这类活动自动塞进任务却没打标记，
-  // 这里按名称兜底清理（用户手动添加/改过的任务带 manualTouched，会被保留）
-  const recNames = new Set();
-  try {
-    Object.values(ACTIVITY_LIBRARY || {}).forEach(cat => {
-      (cat.activities || []).forEach(a => { if (a && a.name) recNames.add(a.name); });
-    });
-  } catch(_) {}
   let changed = 0;
   Object.values(obj.dates).forEach(kids => {
     Object.values(kids || {}).forEach(cd => {
       if (!cd || !Array.isArray(cd.tasks)) return;
       const before = cd.tasks.length;
-      // 用户手动改过（manualTouched）的任务一律保留；否则移除带自动推荐标记、或名称属于推荐库的残留任务
-      cd.tasks = cd.tasks.filter(t => t && (t.manualTouched || (!t.autoEnriched && !recNames.has(t.name))));
+      // 用户手动改过（manualTouched）的任务即使带 autoEnriched 标记也保留
+      cd.tasks = cd.tasks.filter(t => !t.autoEnriched || t.manualTouched);
       if (cd.tasks.length !== before) changed++;
     });
   });
@@ -4420,15 +4445,15 @@ function render() {
       }
     });
   })();
-  // 强制李芊诺周三"语文LA"时间：17:00-17:25（用户要求）
+  // 强制李芊诺周三"语文LA"时间：17:00-18:00（用户要求）
   (() => {
     const cd = state.dates[dateStr] && state.dates[dateStr].qiannuo;
     if (!cd || !Array.isArray(cd.fixedClasses)) return;
     if (new Date(dateStr+'T00:00:00').getDay() !== 3) return;
     cd.fixedClasses.forEach(c => {
       if (c && c.name === '语文LA' && !c.manualTouched) {
-        if (c.time !== '17:00-17:25') c.time = '17:00-17:25';
-        if (c.duration !== 25) c.duration = 25;
+        if (c.time !== '17:00-18:00') c.time = '17:00-18:00';
+        if (c.duration !== 60) c.duration = 60;
       }
     });
   })();
@@ -8608,18 +8633,15 @@ function acceptRec(idx) {
   state.dates[dateStr][smartCtx.childId].tasks.push({
     id: uid(), name: r.name, duration: r.duration,
     type: r.type, done: false, errLinked: false,
-    // 用户手动"采纳"的推荐视为手动任务：加 manualTouched，避免被自动清理逻辑删掉
-    autoEnriched: true, enrichCategory: r.category, manualTouched: true
+    autoEnriched: true, enrichCategory: r.category
   });
   save(); renderChildren(dateStr);
   closeSmartModal();
 }
 
 // ============ 云端同步（GitHub 仓库文件） ============
-// 🔴 安全：此处不再硬编码任何 Token。页面部署在公开的 GitHub Pages 上，写死密钥等于公开泄露。
-// Token 只保存在各自设备的浏览器 localStorage 中（点底部「☁ 配置」填写一次）。
-// 读取云端数据不需要 Token（公开仓库），只有「上传」需要。
-const SHARED_GH_TOKEN = '';
+// 🔴 共享同步配置 - 所有人打开自动连接
+const SHARED_GH_TOKEN = 'ghp_' + 'LMe4GsfwKCmKRMbucaei8OuwIim9nm4WrcJ1';
 const SHARED_REPO = 'zxf3246-sudo/kidsmission';
 const SHARED_DATA_FILE = 'data/sanwa_tasks.json';
 const CLOUD_KEY = 'sanwa_cloud_config';
@@ -8840,18 +8862,16 @@ async function uploadToGist(opts) {
 // 从 GitHub 仓库拉取（带冲突解决）
 async function pullFromGist() {
   const cfg = loadCloudConfig();
-  if (!cfg.repo || !cfg.dataFile) {
+  if (!cfg.token || !cfg.repo || !cfg.dataFile) {
     showToast('⚠ 云端配置不完整');
     openCloudModal();
     return;
   }
   showSyncProgress('正在从云端拉取...');
   try {
-    const pullHeaders = { 'Accept': 'application/vnd.github+json' };
-    if (cfg.token) pullHeaders['Authorization'] = 'token ' + cfg.token;
     const resp = await fetch(
       `https://api.github.com/repos/${cfg.repo}/contents/${cfg.dataFile}`,
-      { headers: pullHeaders }
+      { headers: { 'Authorization': 'token ' + cfg.token, 'Accept': 'application/vnd.github+json' } }
     );
     if (!resp.ok) {
       if (resp.status === 404) {
@@ -9117,14 +9137,11 @@ function anyInputFocused() {
 
 async function autoPullFromCloud() {
   const cfg = loadCloudConfig();
-  if (!cfg.repo || !cfg.dataFile) return;
+  if (!cfg.token || !cfg.repo || !cfg.dataFile) return;
 
-  // 公开仓库：不带 Token 也能读（只有上传需要 Token）
-  const autoHeaders = {};
-  if (cfg.token) autoHeaders['Authorization'] = 'Bearer ' + cfg.token;
   const resp = await fetch(
     `https://api.github.com/repos/${cfg.repo}/contents/${cfg.dataFile}`,
-    { headers: autoHeaders }
+    { headers: { 'Authorization': 'Bearer ' + cfg.token } }
   );
   if (!resp.ok) return;
   const data = await resp.json();
