@@ -6112,13 +6112,6 @@ function renderReviewMatrix(dateStr) {
         <span class="rm-col-grade">${k.c.grade}</span>
       </div>`).join('')}</div>`;
 
-  const overviewRow = row('任务概览', cells(k => `
-      <div class="rm-mini">
-        <div class="mini-stat study"><div class="ms-head"><span>学习占比</span><span class="ms-pct">${k.studySharePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.studySharePct}%"></div></div></div>
-        <div class="mini-stat rest"><div class="ms-head"><span>休息占比</span><span class="ms-pct">${k.restSharePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.restSharePct}%"></div></div></div>
-        <div class="mini-stat done"><div class="ms-head"><span>任务完成</span><span class="ms-pct">${k.taskDonePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.taskDonePct}%"></div></div></div>
-      </div>`));
-
   const cumPointsRow = row('累计积分', cells(k => `
       <div class="rm-value ${k.cumulativePoints < 0 ? 'warn' : (k.cumulativePoints === 0 ? 'empty' : '')}">${k.cumulativePoints > 0 ? '+' : ''}${k.cumulativePoints}</div>
       <div class="rm-sub">含今日</div>`));
@@ -6199,7 +6192,6 @@ function renderReviewMatrix(dateStr) {
 
   return `<div class="review-matrix">
     ${head}
-    ${overviewRow}
     ${cumPointsRow}
     ${savingsRow}
     ${cumSavingsRow}
