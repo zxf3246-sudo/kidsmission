@@ -264,11 +264,19 @@
     display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
     margin: 0 0 5px 2px; font-size: 12px; font-weight: 800; color: #475569;
   }
-  .rm-sleep-info {
+  .rm-sleep-edit {
+    display: inline-flex; align-items: center; gap: 5px;
     font-size: 10px; font-weight: 700; color: #0f766e;
     background: #ecfdf5; border: 1px solid #ccfbf1;
-    border-radius: 999px; padding: 2px 8px; line-height: 1.5;
+    border-radius: 999px; padding: 1px 8px; line-height: 1.6;
   }
+  .rm-sleep-input {
+    width: 76px; border: none; border-bottom: 1px dashed #5eead4;
+    background: transparent; font-family: inherit; font-size: 11px; font-weight: 700;
+    color: #0f766e; padding: 1px 2px; text-align: center;
+  }
+  .rm-sleep-input:focus { outline: none; border-bottom-color: #0d9488; }
+  .rm-sleep-input::placeholder { color: #99f6e4; font-weight: 600; }
   .rm-day-save-wrap { position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
   .rm-day-status { font-size: 10px; font-weight: 600; color: #94a3b8; }
   .rm-day-btn {
@@ -3444,13 +3452,46 @@ function onDayPartInput(part, el) {
   const st = document.getElementById('daySummaryStatus');
   if (st) st.textContent = '待同步';
 }
+// 睡觉时间：手写一个时间，按日期保存
+let daySleepTimer = null;
+function applyDaySleep(dateStr, val) {
+  state.daySleep = state.daySleep || {};
+  state.daySleepAt = state.daySleepAt || {};
+  const t = String(val || '').trim();
+  if (t) {
+    state.daySleep[dateStr] = t;
+    state.daySleepAt[dateStr] = Date.now();
+  } else {
+    delete state.daySleep[dateStr];
+    delete state.daySleepAt[dateStr];
+  }
+  state._localTouchedAt = Date.now();
+}
+function saveDaySleepFor(dateStr, val) {
+  if (!dateStr) return;
+  applyDaySleep(dateStr, val);
+  save();
+}
+function saveDaySleep(val) {
+  saveDaySleepFor(document.getElementById('datePicker').value, val);
+}
+function onDaySleepInput(el) {
+  const ds = document.getElementById('datePicker').value;
+  clearTimeout(daySleepTimer);
+  daySleepTimer = setTimeout(() => saveDaySleepFor(ds, el.value), 700);
+  const st = document.getElementById('daySummaryStatus');
+  if (st) st.textContent = '待同步';
+}
 async function uploadDaySummary(btn) {
   const ds = document.getElementById('datePicker').value;
   const lifeEl = document.getElementById('daySummaryLife');
   const studyEl = document.getElementById('daySummaryStudy');
+  const sleepEl = document.getElementById('daySleepInput');
   clearTimeout(daySummaryTimer);
+  clearTimeout(daySleepTimer);
   const cur = daySummaryOf(ds);
   applyDayParts(ds, lifeEl ? lifeEl.value : cur.life, studyEl ? studyEl.value : cur.study);
+  if (sleepEl) applyDaySleep(ds, sleepEl.value);
   save();
   if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
   const before = state._lastUploadAt || 0;
@@ -6558,17 +6599,16 @@ function renderReviewMatrix(dateStr) {
 
   // 第三部分：每日总结（生活 / 学习 两部分）
   const dayAgg = daySummaryOf(dateStr);
-  const sleepInfo = CHILDREN.map(c => {
-    const cd = state.dates[dateStr] && state.dates[dateStr][c.id];
-    const t = (cd && cd.sleep) || c.sleep || '';
-    return t ? `${c.name} ${t}` : '';
-  }).filter(Boolean).join(' · ');
+  const sleepVal = (state.daySleep || {})[dateStr] || '';
   const part3 = `<div class="rm-panel rm-panel-c">
     <div class="rm-part-title">📋 三、每日总结</div>
     <div class="rm-day-wrap">
       <div class="rm-day-field">
         <div class="rm-day-label">🌿 生活
-          ${sleepInfo ? `<span class="rm-sleep-info" title="三个孩子今天的睡觉时间">😴 睡觉：${escapeHtml(sleepInfo)}</span>` : ''}
+          <span class="rm-sleep-edit">😴 睡觉
+            <input type="text" class="rm-sleep-input" id="daySleepInput" value="${escapeAttr(sleepVal)}" placeholder="如 21:30"
+              oninput="onDaySleepInput(this)" onblur="saveDaySleep(this.value)">
+          </span>
         </div>
         <textarea class="rm-day-text" id="daySummaryLife" placeholder="生活方面：习惯、情绪、作息、家务、运动……"
           oninput="onDayPartInput('life', this)" onblur="saveDayPart('life', this.value)">${escapeHtml(dayAgg.life)}</textarea>
@@ -8135,11 +8175,7 @@ async function exportReview() {
   const dayAgg = daySummaryOf(dateStr);
   const lifeTxt = (dayAgg.life || '').trim();
   const studyTxt = (dayAgg.study || '').trim();
-  const sleepInfo = CHILDREN.map(c => {
-    const cd = data[c.id] || {};
-    const t = cd.sleep || c.sleep || '';
-    return t ? `${c.name} ${t}` : '';
-  }).filter(Boolean).join(' · ');
+  const sleepInfo = String((state.daySleep || {})[dateStr] || '').trim();
   if (lifeTxt || studyTxt) {
     setFont(ctx, 26, true); ctx.fillStyle = '#fff';
     ctx.fillText('📋 每日总结', x0, y + 4);
@@ -9994,6 +10030,27 @@ function mergeSmart(local, cloud) {
     });
     result.daySummaries = dsMerged;
     result.daySummaryAt = atMerged;
+  }
+  // 每日总结里的「睡觉时间」：按日期合并，空值不覆盖，较新的一方优先
+  {
+    const sL = local.daySleep || {};
+    const sC = cloud.daySleep || {};
+    const aL = local.daySleepAt || {};
+    const aC = cloud.daySleepAt || {};
+    const out = {}, at = {};
+    new Set([...Object.keys(sL), ...Object.keys(sC)]).forEach(k => {
+      const lv = String(sL[k] || '').trim();
+      const cv = String(sC[k] || '').trim();
+      if (!lv && !cv) return;
+      const la = +aL[k] || 0;
+      const ca = +aC[k] || 0;
+      if (!lv) { out[k] = sC[k]; at[k] = ca; }
+      else if (!cv) { out[k] = sL[k]; at[k] = la; }
+      else if (ca > la) { out[k] = sC[k]; at[k] = ca; }
+      else { out[k] = sL[k]; at[k] = la; }
+    });
+    result.daySleep = out;
+    result.daySleepAt = at;
   }
   const ALL = ['yilin','yanxi','qiannuo'];
   
