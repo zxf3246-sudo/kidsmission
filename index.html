@@ -6523,7 +6523,7 @@ function renderReviewMatrix(dateStr) {
   // 第三部分：每日总结（当天整体手写总结）
   const dayText = (state.daySummaries || {})[dateStr] || '';
   const part3 = `<div class="rm-panel rm-panel-c">
-    <div class="rm-part-title">📔 三、每日总结</div>
+    <div class="rm-part-title">📋 三、每日总结</div>
     <div class="rm-day-wrap">
       <textarea class="rm-day-text" id="daySummaryInput" placeholder="写下今天的整体情况、感受或明天要调整的地方……"
         oninput="onDaySummaryInput(this)" onblur="saveDaySummary(this.value)">${escapeHtml(dayText)}</textarea>
@@ -8084,7 +8084,7 @@ async function exportReview() {
   const dayTxt = ((state.daySummaries || {})[dateStr] || '').trim();
   if (dayTxt) {
     setFont(ctx, 26, true); ctx.fillStyle = '#fff';
-    ctx.fillText('📔 每日总结', x0, y + 4);
+    ctx.fillText('📋 每日总结', x0, y + 4);
     y += 42;
     setFont(ctx, 22, false);
     const dayLines = imgWrap(ctx, dayTxt, CW - 48);
