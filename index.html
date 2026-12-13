@@ -223,6 +223,40 @@
   .rm-save-row .btn-save-review { width: 100%; }
   .rm-save-row .save-status { display: block; font-size: 10px; margin-top: 4px; line-height: 1.35; }
 
+  /* 复盘第一部分：每日总结（一人一行） */
+  .rm-part-title { font-size: 15px; font-weight: 900; color: #6366f1; padding: 16px 0 4px; }
+  .rm-sum-rows { padding: 4px 0 2px; }
+  .rm-sum-row {
+    display: grid; grid-template-columns: 92px minmax(0, 1.1fr) minmax(0, 1.6fr);
+    gap: 10px; align-items: start; padding: 10px 0;
+    border-bottom: 1px dashed var(--c-border);
+  }
+  .rm-sum-row:last-child { border-bottom: none; }
+  .rm-sum-name {
+    padding: 8px 6px; border-radius: 10px; border: 1px solid var(--c-border);
+    background: #fff; font-size: 13px; font-weight: 800; color: #475569;
+    font-family: inherit; cursor: pointer; transition: all .15s; align-self: start;
+  }
+  .rm-sum-name.active {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff;
+    border-color: #6366f1; box-shadow: 0 4px 10px rgba(99,102,241,.3);
+  }
+  .rm-sum-kw { display: flex; flex-wrap: wrap; gap: 4px; min-height: 34px; align-content: flex-start; }
+  .rm-sum-text {
+    width: 100%; min-height: 72px; padding: 8px; border-radius: 8px;
+    border: 1px solid var(--c-border); font-size: 13px; font-family: inherit;
+    resize: vertical; line-height: 1.5;
+  }
+  .rm-pool {
+    margin: 10px 0 4px; padding: 12px; border-radius: 12px;
+    background: #f8fafc; border: 1px dashed var(--c-border);
+  }
+  .rm-pool-title { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 8px; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .rm-sum-row { grid-template-columns: 78px minmax(0, 1fr); }
+    .rm-sum-text { grid-column: 1 / -1; }
+  }
+
   /* ====== 月报视图 ====== */
   .month-report { display: none; }
   body.view-month .children-grid,
@@ -6150,19 +6184,6 @@ function renderReviewMatrix(dateStr) {
         onblur="updateReview('${k.c.id}','score',this.value,true)">
       <div class="rm-sub">${k.scoreVal === null ? '未评' : '/ 100'}</div>`));
 
-  const kwRow = row('✨ 表现关键词', cells(k => `
-      <div class="rm-kw">${(state.summaryKeywords || []).map(kw =>
-        `<span class="kw-chip${k.keywords.includes(kw) ? ' sel' : ''}" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}${kwDelMode ? `<i class="kw-del" onclick="event.stopPropagation();delSummaryKeyword('${escapeAttr(kw)}')">×</i>` : ''}</span>`
-      ).join('') || '<span class="rm-sub">—</span>'}</div>`),
-    `<div class="rm-kw-manage">
-      <button class="kw-add" onclick="addSummaryKeywordItem()">＋ 添加关键词</button>
-      <button class="kw-del-mode${kwDelMode ? ' active' : ''}" onclick="toggleKwDelMode()">${kwDelMode ? '✔ 完成删除' : '✏ 删除关键词'}</button>
-    </div>`);
-
-  const summaryRow = row('总结 / 复盘（手动记录）', cells(k => `
-      <textarea class="rm-textarea" id="rv-summary-${k.c.id}" rows="6" placeholder="记录今天的表现亮点、问题、改进点……"
-        onblur="updateReview('${k.c.id}','summary',this.value)">${escapeHtml(k.summary)}</textarea>`));
-
   const photoRow = row('📷 复盘照片', cells(k => k.photo
     ? `<div class="rm-photo-wrap"><img class="rm-photo" src="${k.photo}" alt="复盘照片" onclick="window.open(this.src)"><button class="btn-photo-del" onclick="removeReviewPhoto('${k.c.id}')">🗑 删除</button></div>`
     : `<label class="btn-photo-upload">📷 上传<input type="file" accept="image/*" style="display:none" onchange="handleReviewPhoto('${k.c.id}', this.files[0]); this.value=''"></label>`));
@@ -6190,7 +6211,34 @@ function renderReviewMatrix(dateStr) {
       }).join('')}</div>
     </div>`;
 
+  // 第一部分：每日总结（一人一行：名字 / 表现关键词 / 手写总结，横向排列）
+  const activeKid = kids.find(x => x.c.id === reviewActiveChild) || kids[0];
+  const summarySection = `<div class="rm-part-title">📝 一、每日总结</div>
+    <div class="rm-sum-rows">
+      ${kids.map(k => `
+        <div class="rm-sum-row">
+          <button class="rm-sum-name${k.c.id === activeKid.c.id ? ' active' : ''}" onclick="setReviewActive('${k.c.id}')">${k.c.name}</button>
+          <div class="rm-sum-kw">${k.keywords.length
+            ? k.keywords.map(kw => `<span class="kw-chip sel" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}</span>`).join('')
+            : '<span class="rm-sub">未选择关键词</span>'}</div>
+          <textarea class="rm-sum-text" id="rv-summary-${k.c.id}" rows="3" placeholder="记录今天的表现亮点、问题、改进点……"
+            onblur="updateReview('${k.c.id}','summary',this.value)">${escapeHtml(k.summary)}</textarea>
+        </div>`).join('')}
+    </div>
+    <div class="rm-pool">
+      <div class="rm-pool-title">✨ 表现关键词池 · 先点上面的名字选中孩子，再点下面的关键词（当前：${activeKid.c.name}）</div>
+      <div class="rm-kw">${(state.summaryKeywords || []).map(kw => {
+        const on = (activeKid.keywords || []).includes(kw);
+        return `<span class="kw-chip${on ? ' sel' : ''}" onclick="toggleReviewKeyword('${activeKid.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}${kwDelMode ? `<i class="kw-del" onclick="event.stopPropagation();delSummaryKeyword('${escapeAttr(kw)}')">×</i>` : ''}</span>`;
+      }).join('') || '<span class="rm-sub">暂无关键词</span>'}</div>
+      <div class="rm-kw-manage">
+        <button class="kw-add" onclick="addSummaryKeywordItem()">＋ 添加关键词</button>
+        <button class="kw-del-mode${kwDelMode ? ' active' : ''}" onclick="toggleKwDelMode()">${kwDelMode ? '✔ 完成删除' : '✏ 删除关键词'}</button>
+      </div>
+    </div>`;
+
   return `<div class="review-matrix">
+    ${summarySection}
     ${head}
     ${cumPointsRow}
     ${savingsRow}
@@ -6198,14 +6246,18 @@ function renderReviewMatrix(dateStr) {
     ${pointsDetailRow}
     ${totalPointsRow}
     ${scoreRow}
-    ${kwRow}
-    ${summaryRow}
     ${photoRow}
     ${rewardRow}
     ${otherRow}
     ${trendRow}
     ${saveRow}
   </div>`;
+}
+
+let reviewActiveChild = 'yilin'; // 复盘「每日总结」里当前选中的孩子（关键词池作用对象）
+function setReviewActive(childId) {
+  reviewActiveChild = childId;
+  renderChildren(document.getElementById('datePicker').value);
 }
 
 function renderChildren(dateStr) {
