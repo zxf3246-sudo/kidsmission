@@ -8991,27 +8991,31 @@ async function exportTasksText() {
 
   _lastTextExport = { text, filename: `三娃任务_${dateStr}.txt` };
 
-  // 直接复制到剪贴板，不弹窗
+  // 先弹窗展示文字，再自动复制（失败时退化为选中文本复制）
+  const modal = document.getElementById('textShareModal');
+  const ta = document.getElementById('textShareContent');
+  ta.value = text;
+  modal.classList.add('show');
+
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
     copied = true;
   } catch(e) {
     try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.top = '-9999px';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
       ta.focus();
       ta.select();
       ta.setSelectionRange(0, 99999);
       copied = document.execCommand('copy');
-      document.body.removeChild(ta);
     } catch(_) {}
   }
-  showToast(copied ? '📋 已复制任务文字，可直接粘贴发送' : '❌ 复制失败，请重试');
+  const st = document.getElementById('textShareAutoStatus');
+  if (st) {
+    st.textContent = copied ? '✅ 已自动复制，可直接到微信粘贴发送' : '⚠️ 自动复制未成功，请点下方「复制文字」';
+    st.style.background = copied ? '#dcfce7' : '#fef3c7';
+    st.style.color = copied ? '#15803d' : '#b45309';
+  }
+  if (copied) showToast('📋 任务文字已自动复制');
 }
 
 function closeTextShare() {
