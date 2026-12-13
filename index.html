@@ -265,6 +265,17 @@
     background: #f8fafc; border: 1px dashed var(--c-border);
   }
   .rm-pool-title { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 8px; line-height: 1.5; }
+  /* 复盘矩阵里没有 --theme 变量，关键词条单独配色，保证底色可见 */
+  .rm-sum-kw .kw-chip, .rm-pool .kw-chip {
+    background: #eef2ff; color: #4338ca; border-color: #c7d2fe;
+  }
+  .rm-sum-kw .kw-chip.sel, .rm-pool .kw-chip.sel {
+    background: #6366f1; color: #fff; border-color: #6366f1;
+    box-shadow: 0 1px 4px rgba(99,102,241,.3);
+  }
+  .rm-pool .kw-add { color: #6366f1; }
+  .rm-cell .review-trend { color: #475569; }
+  .rm-cell .trend-pill { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
   @media (max-width: 640px) {
     .rm-sum-row { grid-template-columns: 78px minmax(0, 1fr); }
     .rm-sum-text { grid-column: 1 / -1; }
