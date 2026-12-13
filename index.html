@@ -305,6 +305,12 @@
     color: #1e293b; font-family: inherit;
   }
   .rm-sum-score:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+  .rm-sum-score-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .rm-sum-dur {
+    font-size: 10px; font-weight: 700; color: #0f766e; background: #ecfdf5;
+    border: 1px solid #ccfbf1; border-radius: 7px; padding: 2px 0;
+    text-align: center; white-space: nowrap; overflow: hidden;
+  }
   .rm-sum-text {
     width: 100%; min-height: 84px; padding: 8px 8px 32px; border-radius: 8px;
     border: 1px solid var(--c-border); font-size: 13px; font-family: inherit;
@@ -6438,6 +6444,7 @@ function renderReviewMatrix(dateStr) {
     return {
       c, cd, review,
       studySharePct, restSharePct, taskDonePct, scoreVal, pointsVal,
+      studyMin: Math.round(used.study || 0),
       earnVal: +review.earnPoints || 0,
       deductVal: +review.deductPoints || 0,
       redeemVal: +review.redeemPoints || 0,
@@ -6527,11 +6534,14 @@ function renderReviewMatrix(dateStr) {
       ${kids.map(k => `
         <div class="rm-sum-row${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}">
           <button class="rm-sum-name${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}" onclick="setReviewActive('${k.c.id}')">${k.c.name}</button>
-          <input type="number" class="rm-sum-score" id="rv-score-${k.c.id}" value="${k.scoreVal === null ? '' : k.scoreVal}" min="0" max="100" placeholder="评分"
-            title="今日评分（0-100）"
-            onfocus="setReviewActiveQuiet('${k.c.id}')"
-            oninput="updateReview('${k.c.id}','score',this.value,false)"
-            onblur="updateReview('${k.c.id}','score',this.value,true)">
+          <div class="rm-sum-score-cell">
+            <input type="number" class="rm-sum-score" id="rv-score-${k.c.id}" value="${k.scoreVal === null ? '' : k.scoreVal}" min="0" max="100" placeholder="评分"
+              title="今日评分（0-100）"
+              onfocus="setReviewActiveQuiet('${k.c.id}')"
+              oninput="updateReview('${k.c.id}','score',this.value,false)"
+              onblur="updateReview('${k.c.id}','score',this.value,true)">
+            <div class="rm-sum-dur" title="今日学习时长（不含休息）">⏱ ${fmtStudyAvg(k.studyMin)}</div>
+          </div>
           <div class="rm-sum-kw" id="rmSumKw-${k.c.id}">${k.keywords.length
             ? k.keywords.map(kw => `<span class="kw-chip sel" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}</span>`).join('')
             : '<span class="rm-sub">未选择关键词</span>'}</div>
