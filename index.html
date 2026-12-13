@@ -273,10 +273,11 @@
     border-radius: 999px; padding: 1px 8px; line-height: 1.6;
   }
   .rm-sleep-input {
-    width: 76px; border: none; border-bottom: 1px dashed #5eead4;
+    width: 96px; border: none; border-bottom: 1px dashed #5eead4;
     background: transparent; font-family: inherit; font-size: 11px; font-weight: 700;
-    color: #0f766e; padding: 1px 2px; text-align: center;
+    color: #0f766e; padding: 0; text-align: center;
   }
+  .rm-sleep-input::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
   .rm-sleep-input:focus { outline: none; border-bottom-color: #0d9488; }
   .rm-sleep-input::placeholder { color: #99f6e4; font-weight: 600; }
   .rm-day-save-wrap { position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
@@ -6608,8 +6609,8 @@ function renderReviewMatrix(dateStr) {
       <div class="rm-day-field">
         <div class="rm-day-label">🌿 生活
           <span class="rm-sleep-edit">😴 睡觉
-            <input type="text" class="rm-sleep-input" id="daySleepInput" value="${escapeAttr(sleepVal)}" placeholder="如 21:30"
-              oninput="onDaySleepInput(this)" onblur="saveDaySleep(this.value)">
+            <input type="time" class="rm-sleep-input" id="daySleepInput" value="${/^\d{2}:\d{2}$/.test(sleepVal) ? sleepVal : ''}"
+              oninput="onDaySleepInput(this)" onchange="saveDaySleep(this.value)">
           </span>
         </div>
         <textarea class="rm-day-text life" id="daySummaryLife" placeholder="生活方面：习惯、情绪、作息、家务、运动……"
