@@ -3631,6 +3631,9 @@ function autoEnrichNewDate(s, dateStr, childId) {
 }
 
 // ============ 状态 ============
+// 2026-12-13 固定任务调整的时间边界（必须在 loadState 之前声明，迁移会用到）
+const TASK_ADJ_FROM = '2026-12-13';
+const YILIN_HOMEWORK_BACK = '2027-01-05';
 let state = loadState();
 let currentView = 'all'; // 'all' | 'task' | 'review'
 let focusedChild = null; // null = 显示全部孩子；否则只显示该孩子
@@ -3955,8 +3958,6 @@ function migrateYanxiKoobits(obj) {
 // 1) 三个孩子都去掉「自由活动 / 自由玩耍」「洗漱睡觉」
 // 2) 李彦希「4 Koobits」+「1 Mission」合并为「4K1M」（35分钟），并新增「多邻国」（15分钟）
 // 3) 李怡霖暂停「学校作业」：2026-12-13 ~ 2027-01-04，2027-01-05 起恢复
-const TASK_ADJ_FROM = '2026-12-13';
-const YILIN_HOMEWORK_BACK = '2027-01-05';
 function applyTemplateUpdates20261213(obj) {
   if (!obj || !obj.dates) return;
   const REST_NAMES = ['自由活动', '自由玩耍', '洗漱睡觉'];
