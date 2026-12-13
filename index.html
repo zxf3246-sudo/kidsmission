@@ -178,6 +178,51 @@
     border-bottom: 1px solid var(--c-border);
   }
 
+  /* 复盘矩阵：项目名只显示一次，三个孩子按列对齐 */
+  .review-matrix { width: 100%; }
+  .rm-head, .rm-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .rm-head { padding: 16px 0 12px; border-bottom: 1px solid var(--c-border); }
+  .rm-col-head { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .rm-col-head .avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 18px;
+    background: #f1f5f9; border: 1px solid var(--c-border);
+  }
+  .rm-col-name { font-size: 14px; font-weight: 800; color: #1e293b; }
+  .rm-col-grade { font-size: 11px; color: #94a3b8; font-weight: 600; }
+  .rm-row { padding: 14px 0; border-bottom: 1px dashed var(--c-border); }
+  .rm-row:last-child { border-bottom: none; }
+  .rm-label { font-size: 12px; font-weight: 800; color: #64748b; margin-bottom: 8px; }
+  .rm-cell { min-width: 0; }
+  .rm-mini { display: flex; flex-direction: column; gap: 4px; }
+  .rm-mini .mini-stat { min-width: 0; }
+  .rm-value { font-size: 16px; font-weight: 900; color: #1e293b; }
+  .rm-value.warn { color: #dc2626; }
+  .rm-value.empty { color: #94a3b8; }
+  .rm-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; line-height: 1.35; }
+  .rm-input {
+    width: 100%; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--c-border);
+    background: #fff; font-size: 13px; font-family: inherit; color: var(--c-text);
+  }
+  .rm-input:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+  .rm-num { margin-bottom: 4px; }
+  .rm-reason { margin-bottom: 8px; font-size: 12px; }
+  .rm-pr { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .rm-pr-l { font-size: 11px; color: #94a3b8; font-weight: 700; width: 28px; flex: none; }
+  .rm-pr .rm-num { flex: 1; margin-bottom: 0; }
+  .rm-textarea {
+    width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--c-border);
+    font-size: 13px; font-family: inherit; resize: vertical; min-height: 60px;
+  }
+  .rm-kw { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rm-kw .kw-chip { font-size: 11px; }
+  .rm-kw-manage { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .rm-photo-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .rm-photo { width: 100%; max-height: 110px; object-fit: cover; border-radius: 8px; }
+  .rm-photo-wrap .btn-photo-del { font-size: 11px; padding: 4px 8px; }
+  .rm-save-row .btn-save-review { width: 100%; }
+  .rm-save-row .save-status { display: block; font-size: 10px; margin-top: 4px; line-height: 1.35; }
+
   /* ====== 月报视图 ====== */
   .month-report { display: none; }
   body.view-month .children-grid,
@@ -6015,9 +6060,169 @@ function renderSharedLearning() {
   el.appendChild(btn);
 }
 
+// 复盘视图：三个孩子合并成一张表，项目名只显示一次，三个孩子按列对齐
+function renderReviewMatrix(dateStr) {
+  const kids = CHILDREN.map(c => {
+    const cd = state.dates[dateStr][c.id] || { tasks: [], fixedClasses: [] };
+    const tasks = cd.tasks || [];
+    const review = cd.review || { points: 0, savings: 0, score: null, summary: '', reward: '', other: '', keywords: [] };
+    const used = usedTime(c, cd);
+    const totalUsed = used.study + used.rest;
+    const studySharePct = totalUsed > 0 ? Math.round(used.study / totalUsed * 100) : 0;
+    const restSharePct = totalUsed > 0 ? 100 - studySharePct : 0;
+    const doneCnt = tasks.filter(t => (t.status || (t.done ? 'done' : '')) === 'done').length;
+    const taskDonePct = tasks.length ? Math.round(doneCnt / tasks.length * 100) : 0;
+    const scoreVal = (review.score !== null && review.score !== undefined && !isNaN(review.score)) ? review.score : null;
+    const pointsVal = basePointsOf(review) + (+review.earnPoints || 0) - (+review.deductPoints || 0) - (+review.redeemPoints || 0);
+    return {
+      c, cd, review,
+      studySharePct, restSharePct, taskDonePct, scoreVal, pointsVal,
+      earnVal: +review.earnPoints || 0,
+      deductVal: +review.deductPoints || 0,
+      redeemVal: +review.redeemPoints || 0,
+      earnReason: review.earnReason || '',
+      deductReason: review.deductReason || '',
+      redeemReason: review.redeemReason || '',
+      savingsVal: review.savings || 0,
+      cumulativePoints: calcCumulativePoints(c.id, dateStr),
+      cumulativeSavings: calcCumulativeSavings(c.id, dateStr),
+      trend: reviewTrend(c.id, dateStr),
+      dirty: isDirty(c.id, 'review'),
+      savedAt: cd.reviewSavedAt || null,
+      summary: review.summary || '',
+      reward: review.reward || '',
+      other: review.other || '',
+      photo: review.photo || null,
+      keywords: review.keywords || []
+    };
+  });
+
+  const cells = fn => kids.map(fn).join('');
+  const row = (label, cellsHtml, extra) => `
+    <div class="rm-row">
+      <div class="rm-label">${label}</div>
+      <div class="rm-cells">${cellsHtml}</div>
+      ${extra || ''}
+    </div>`;
+
+  const head = `<div class="rm-head">${kids.map(k => `
+      <div class="rm-col-head">
+        <span class="avatar" style="${k.c.avatarImg ? 'background:none;background-image:none;box-shadow:none;' : ''}">${k.c.avatarImg ? `<img src="${k.c.avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">` : k.c.emoji}</span>
+        <span class="rm-col-name">${k.c.name}</span>
+        <span class="rm-col-grade">${k.c.grade}</span>
+      </div>`).join('')}</div>`;
+
+  const overviewRow = row('任务概览', cells(k => `
+      <div class="rm-mini">
+        <div class="mini-stat study"><div class="ms-head"><span>学习占比</span><span class="ms-pct">${k.studySharePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.studySharePct}%"></div></div></div>
+        <div class="mini-stat rest"><div class="ms-head"><span>休息占比</span><span class="ms-pct">${k.restSharePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.restSharePct}%"></div></div></div>
+        <div class="mini-stat done"><div class="ms-head"><span>任务完成</span><span class="ms-pct">${k.taskDonePct}%</span></div><div class="ms-bar"><div class="ms-bar-fill" style="width:${k.taskDonePct}%"></div></div></div>
+      </div>`));
+
+  const cumPointsRow = row('累计积分', cells(k => `
+      <div class="rm-value ${k.cumulativePoints < 0 ? 'warn' : (k.cumulativePoints === 0 ? 'empty' : '')}">${k.cumulativePoints > 0 ? '+' : ''}${k.cumulativePoints}</div>
+      <div class="rm-sub">含今日</div>`));
+
+  const savingsRow = row('今日存款', cells(k => `
+      <input type="number" class="rm-input" id="rv-savings-${k.c.id}" value="${k.savingsVal}" placeholder="0"
+        oninput="updateReview('${k.c.id}','savings',this.value,false)"
+        onblur="updateReview('${k.c.id}','savings',this.value,true)">
+      <div class="rm-sub">正负均可</div>`));
+
+  const cumSavingsRow = row('累计存款', cells(k => `
+      <div class="rm-value ${k.cumulativeSavings < 0 ? 'warn' : (k.cumulativeSavings === 0 ? 'empty' : '')}">S$${k.cumulativeSavings}</div>
+      <div class="rm-sub">含今日</div>`));
+
+  const pointsDetailRow = row('积分明细（获得 / 扣除 / 兑奖）', cells(k => `
+      <div class="rm-pr"><span class="rm-pr-l">获得</span><input type="number" class="rm-input rm-num earn" id="rv-earn-${k.c.id}" value="${k.earnVal}" placeholder="0"
+        oninput="updateReview('${k.c.id}','earnPoints',this.value,false)" onblur="updateReview('${k.c.id}','earnPoints',this.value,true)"></div>
+      <input type="text" class="rm-input rm-reason" id="rv-earn-r-${k.c.id}" value="${escapeAttr(k.earnReason)}" placeholder="理由"
+        onblur="updateReview('${k.c.id}','earnReason',this.value)">
+      <div class="rm-pr"><span class="rm-pr-l">扣除</span><input type="number" class="rm-input rm-num deduct" id="rv-deduct-${k.c.id}" value="${k.deductVal}" placeholder="0"
+        oninput="updateReview('${k.c.id}','deductPoints',this.value,false)" onblur="updateReview('${k.c.id}','deductPoints',this.value,true)"></div>
+      <input type="text" class="rm-input rm-reason" id="rv-deduct-r-${k.c.id}" value="${escapeAttr(k.deductReason)}" placeholder="理由"
+        onblur="updateReview('${k.c.id}','deductReason',this.value)">
+      <div class="rm-pr"><span class="rm-pr-l">兑奖</span><input type="number" class="rm-input rm-num redeem" id="rv-redeem-${k.c.id}" value="${k.redeemVal}" placeholder="0"
+        oninput="updateReview('${k.c.id}','redeemPoints',this.value,false)" onblur="updateReview('${k.c.id}','redeemPoints',this.value,true)"></div>
+      <input type="text" class="rm-input rm-reason" id="rv-redeem-r-${k.c.id}" value="${escapeAttr(k.redeemReason)}" placeholder="理由"
+        onblur="updateReview('${k.c.id}','redeemReason',this.value)">`));
+
+  const totalPointsRow = row('今日积分合计', cells(k => `
+      <div class="rm-value ${k.pointsVal < 0 ? 'warn' : ''}">${k.pointsVal > 0 ? '+' : ''}${k.pointsVal}</div>
+      <div class="rm-sub">基础 ${basePointsOf(k.review)} ＋获得－扣除－兑奖</div>`));
+
+  const scoreRow = row('今日评分（0-100）', cells(k => `
+      <input type="number" class="rm-input" id="rv-score-${k.c.id}" value="${k.scoreVal === null ? '' : k.scoreVal}" min="0" max="100" placeholder="未评"
+        oninput="updateReview('${k.c.id}','score',this.value,false)"
+        onblur="updateReview('${k.c.id}','score',this.value,true)">
+      <div class="rm-sub">${k.scoreVal === null ? '未评' : '/ 100'}</div>`));
+
+  const kwRow = row('✨ 表现关键词', cells(k => `
+      <div class="rm-kw">${(state.summaryKeywords || []).map(kw =>
+        `<span class="kw-chip${k.keywords.includes(kw) ? ' sel' : ''}" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}${kwDelMode ? `<i class="kw-del" onclick="event.stopPropagation();delSummaryKeyword('${escapeAttr(kw)}')">×</i>` : ''}</span>`
+      ).join('') || '<span class="rm-sub">—</span>'}</div>`),
+    `<div class="rm-kw-manage">
+      <button class="kw-add" onclick="addSummaryKeywordItem()">＋ 添加关键词</button>
+      <button class="kw-del-mode${kwDelMode ? ' active' : ''}" onclick="toggleKwDelMode()">${kwDelMode ? '✔ 完成删除' : '✏ 删除关键词'}</button>
+    </div>`);
+
+  const summaryRow = row('总结 / 复盘（手动记录）', cells(k => `
+      <textarea class="rm-textarea" id="rv-summary-${k.c.id}" rows="6" placeholder="记录今天的表现亮点、问题、改进点……"
+        onblur="updateReview('${k.c.id}','summary',this.value)">${escapeHtml(k.summary)}</textarea>`));
+
+  const photoRow = row('📷 复盘照片', cells(k => k.photo
+    ? `<div class="rm-photo-wrap"><img class="rm-photo" src="${k.photo}" alt="复盘照片" onclick="window.open(this.src)"><button class="btn-photo-del" onclick="removeReviewPhoto('${k.c.id}')">🗑 删除</button></div>`
+    : `<label class="btn-photo-upload">📷 上传<input type="file" accept="image/*" style="display:none" onchange="handleReviewPhoto('${k.c.id}', this.files[0]); this.value=''"></label>`));
+
+  const rewardRow = row('今日奖惩', cells(k => `
+      <input type="text" class="rm-input" id="rv-reward-${k.c.id}" value="${escapeHtml(k.reward)}" placeholder="如：看动画20分钟"
+        onblur="updateReview('${k.c.id}','reward',this.value)">
+      <div class="rm-sub">留空表示无</div>`));
+
+  const otherRow = row('🌟 其他事项', cells(k => `
+      <textarea class="rm-textarea" id="rv-other-${k.c.id}" rows="2" placeholder="运动、阅读、帮家务、和朋友玩……"
+        onblur="updateReview('${k.c.id}','other',this.value)">${escapeHtml(k.other)}</textarea>`));
+
+  const trendRow = row('本周趋势', cells(k => k.trend || '<span class="rm-sub">—</span>'));
+
+  const saveRow = `<div class="rm-row rm-save-row">
+      <div class="rm-label">保存</div>
+      <div class="rm-cells">${kids.map(k => {
+        const status = k.dirty
+          ? `<span class="save-status unsaved">✏ 有未保存更改</span>`
+          : k.savedAt
+            ? `<span class="save-status">📌 ${fmtTime(k.savedAt)} 已保存</span>`
+            : `<span class="save-status unsaved">⚠ 尚未保存</span>`;
+        return `<div class="rm-cell"><button class="btn-save-review" onclick="saveReview('${k.c.id}')">☁ 上传</button>${status}</div>`;
+      }).join('')}</div>
+    </div>`;
+
+  return `<div class="review-matrix">
+    ${head}
+    ${overviewRow}
+    ${cumPointsRow}
+    ${savingsRow}
+    ${cumSavingsRow}
+    ${pointsDetailRow}
+    ${totalPointsRow}
+    ${scoreRow}
+    ${kwRow}
+    ${summaryRow}
+    ${photoRow}
+    ${rewardRow}
+    ${otherRow}
+    ${trendRow}
+    ${saveRow}
+  </div>`;
+}
+
 function renderChildren(dateStr) {
   const grid = document.getElementById('childrenGrid');
   grid.innerHTML = '';
+  if (currentView === 'review') {
+    grid.innerHTML = renderReviewMatrix(dateStr);
+    return;
+  }
   // 单人视图：在顶部加返回按钮
   if (focusedChild) {
     const backBtn = document.createElement('div');
