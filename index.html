@@ -257,6 +257,18 @@
     line-height: 1.6; resize: none; color: var(--c-text);
   }
   .rm-day-text:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(245,158,11,.14); }
+  .rm-day-field { margin-top: 9px; }
+  .rm-day-field:first-child { margin-top: 0; }
+  .rm-day-field:first-child .rm-day-text { padding-bottom: 10px; }
+  .rm-day-label {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    margin: 0 0 5px 2px; font-size: 12px; font-weight: 800; color: #475569;
+  }
+  .rm-sleep-info {
+    font-size: 10px; font-weight: 700; color: #0f766e;
+    background: #ecfdf5; border: 1px solid #ccfbf1;
+    border-radius: 999px; padding: 2px 8px; line-height: 1.5;
+  }
   .rm-day-save-wrap { position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
   .rm-day-status { font-size: 10px; font-weight: 600; color: #94a3b8; }
   .rm-day-btn {
@@ -3392,13 +3404,20 @@ async function uploadReviewNow(btn) {
 
 // 第三部分「每日总结」：当天整体手写总结（按日期存一份）
 let daySummaryTimer = null;
-function saveDaySummaryFor(dateStr, val) {
-  if (!dateStr) return;
+// 每日总结分「生活 / 学习」两部分；兼容旧数据（旧版是单个字符串）
+function daySummaryOf(dateStr) {
+  const v = (state.daySummaries || {})[dateStr];
+  if (!v) return { life: '', study: '' };
+  if (typeof v === 'string') return { life: v, study: '' };
+  return { life: v.life || '', study: v.study || '' };
+}
+function applyDayParts(dateStr, lifeVal, studyVal) {
   state.daySummaries = state.daySummaries || {};
   state.daySummaryAt = state.daySummaryAt || {};
-  const t = String(val || '');
-  if (t.trim()) {
-    state.daySummaries[dateStr] = t;
+  const life = String(lifeVal || '');
+  const study = String(studyVal || '');
+  if (life.trim() || study.trim()) {
+    state.daySummaries[dateStr] = { life, study };
     state.daySummaryAt[dateStr] = Date.now();
   } else {
     delete state.daySummaries[dateStr];
@@ -3406,23 +3425,33 @@ function saveDaySummaryFor(dateStr, val) {
   }
   // 标记本地有新改动，拉取云端时不会被旧数据顶掉，并会尽快回传
   state._localTouchedAt = Date.now();
+}
+function saveDayPartFor(dateStr, part, val) {
+  if (!dateStr) return;
+  const cur = daySummaryOf(dateStr);
+  cur[part] = String(val || '');
+  applyDayParts(dateStr, cur.life, cur.study);
   save();
 }
-function saveDaySummary(val) {
-  saveDaySummaryFor(document.getElementById('datePicker').value, val);
+function saveDayPart(part, val) {
+  saveDayPartFor(document.getElementById('datePicker').value, part, val);
 }
-function onDaySummaryInput(el) {
+function onDayPartInput(part, el) {
   // 记住输入时对应的日期，避免定时器把旧文字写到切换后的新日期上
   const ds = document.getElementById('datePicker').value;
   clearTimeout(daySummaryTimer);
-  daySummaryTimer = setTimeout(() => saveDaySummaryFor(ds, el.value), 700);
+  daySummaryTimer = setTimeout(() => saveDayPartFor(ds, part, el.value), 700);
   const st = document.getElementById('daySummaryStatus');
   if (st) st.textContent = '待同步';
 }
 async function uploadDaySummary(btn) {
-  const el = document.getElementById('daySummaryInput');
+  const ds = document.getElementById('datePicker').value;
+  const lifeEl = document.getElementById('daySummaryLife');
+  const studyEl = document.getElementById('daySummaryStudy');
   clearTimeout(daySummaryTimer);
-  saveDaySummary(el ? el.value : '');
+  const cur = daySummaryOf(ds);
+  applyDayParts(ds, lifeEl ? lifeEl.value : cur.life, studyEl ? studyEl.value : cur.study);
+  save();
   if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
   const before = state._lastUploadAt || 0;
   try { await uploadToGist({ silent: true }); } catch (e) { console.error('uploadDaySummary failed:', e); }
@@ -4583,6 +4612,13 @@ function loadState() {
       ensureSummaryKeywords(obj);
       if (obj.dates) {
         Object.keys(obj.dates).forEach(k => { if (!k || !/^\d{4}-\d{2}-\d{2}$/.test(k)) delete obj.dates[k]; });
+      }
+      // 每日总结旧格式（单个字符串）→ 新格式 { life, study }
+      if (obj.daySummaries) {
+        Object.keys(obj.daySummaries).forEach(k => {
+          const v = obj.daySummaries[k];
+          if (typeof v === 'string') obj.daySummaries[k] = { life: v, study: '' };
+        });
       }
       // 周末到家/睡觉时间迁移（v2）：覆盖周五/六/日的默认时间
       // 只有当值等于原始 CHILDREN 默认值 OR 等于旧版 WEEKLY_ARRIVAL_SLEEP 自动设置值时才覆盖
@@ -6520,13 +6556,28 @@ function renderReviewMatrix(dateStr) {
     <div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}
   </div>`;
 
-  // 第三部分：每日总结（当天整体手写总结）
-  const dayText = (state.daySummaries || {})[dateStr] || '';
+  // 第三部分：每日总结（生活 / 学习 两部分）
+  const dayAgg = daySummaryOf(dateStr);
+  const sleepInfo = CHILDREN.map(c => {
+    const cd = state.dates[dateStr] && state.dates[dateStr][c.id];
+    const t = (cd && cd.sleep) || c.sleep || '';
+    return t ? `${c.name} ${t}` : '';
+  }).filter(Boolean).join(' · ');
   const part3 = `<div class="rm-panel rm-panel-c">
     <div class="rm-part-title">📋 三、每日总结</div>
     <div class="rm-day-wrap">
-      <textarea class="rm-day-text" id="daySummaryInput" placeholder="写下今天的整体情况、感受或明天要调整的地方……"
-        oninput="onDaySummaryInput(this)" onblur="saveDaySummary(this.value)">${escapeHtml(dayText)}</textarea>
+      <div class="rm-day-field">
+        <div class="rm-day-label">🌿 生活
+          ${sleepInfo ? `<span class="rm-sleep-info" title="三个孩子今天的睡觉时间">😴 睡觉：${escapeHtml(sleepInfo)}</span>` : ''}
+        </div>
+        <textarea class="rm-day-text" id="daySummaryLife" placeholder="生活方面：习惯、情绪、作息、家务、运动……"
+          oninput="onDayPartInput('life', this)" onblur="saveDayPart('life', this.value)">${escapeHtml(dayAgg.life)}</textarea>
+      </div>
+      <div class="rm-day-field">
+        <div class="rm-day-label">📚 学习</div>
+        <textarea class="rm-day-text" id="daySummaryStudy" placeholder="学习方面：完成情况、专注度、问题与调整……"
+          oninput="onDayPartInput('study', this)" onblur="saveDayPart('study', this.value)">${escapeHtml(dayAgg.study)}</textarea>
+      </div>
       <div class="rm-day-save-wrap">
         <span class="rm-day-status" id="daySummaryStatus">自动保存</span>
         <button class="rm-day-btn" onclick="uploadDaySummary(this)">☁ 上传</button>
@@ -8080,19 +8131,54 @@ async function exportReview() {
   }));
   y += tableBlockH + 18;
 
-  // ===== 三、每日总结 =====
-  const dayTxt = ((state.daySummaries || {})[dateStr] || '').trim();
-  if (dayTxt) {
+  // ===== 三、每日总结（生活 / 学习） =====
+  const dayAgg = daySummaryOf(dateStr);
+  const lifeTxt = (dayAgg.life || '').trim();
+  const studyTxt = (dayAgg.study || '').trim();
+  const sleepInfo = CHILDREN.map(c => {
+    const cd = data[c.id] || {};
+    const t = cd.sleep || c.sleep || '';
+    return t ? `${c.name} ${t}` : '';
+  }).filter(Boolean).join(' · ');
+  if (lifeTxt || studyTxt) {
     setFont(ctx, 26, true); ctx.fillStyle = '#fff';
     ctx.fillText('📋 每日总结', x0, y + 4);
     y += 42;
+
     setFont(ctx, 22, false);
-    const dayLines = imgWrap(ctx, dayTxt, CW - 48);
-    const dayH = dayLines.length * 34 + 32;
-    imgRoundRect(ctx, x0, y, CW, dayH, 16); ctx.fillStyle = '#fff'; ctx.fill();
-    setFont(ctx, 22, false); ctx.fillStyle = '#334155';
-    dayLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, y + 16 + i * 34));
-    y += dayH + 8;
+    const lifeLines = lifeTxt ? imgWrap(ctx, lifeTxt, CW - 48) : [];
+    const studyLines = studyTxt ? imgWrap(ctx, studyTxt, CW - 48) : [];
+    let bodyH = 16;
+    const showLife = lifeLines.length || studyLines.length;
+    if (showLife) bodyH += 30 + lifeLines.length * 32 + 12;
+    if (studyLines.length) bodyH += 30 + studyLines.length * 32 + 12;
+    bodyH += 2;
+    imgRoundRect(ctx, x0, y, CW, bodyH, 16); ctx.fillStyle = '#fff'; ctx.fill();
+
+    let by = y + 16;
+    if (showLife) {
+      setFont(ctx, 20, true); ctx.fillStyle = '#0f766e';
+      ctx.fillText('🌿 生活', x0 + 24, by);
+      if (sleepInfo) {
+        setFont(ctx, 12, false); ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'right';
+        ctx.fillText('😴 睡觉：' + sleepInfo, x0 + CW - 24, by + 5);
+        ctx.textAlign = 'left';
+      }
+      by += 30;
+      setFont(ctx, 22, false); ctx.fillStyle = '#334155';
+      lifeLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 32));
+      by += lifeLines.length * 32 + 12;
+    }
+    if (studyLines.length) {
+      setFont(ctx, 20, true); ctx.fillStyle = '#4f46e5';
+      ctx.fillText('📚 学习', x0 + 24, by);
+      by += 30;
+      setFont(ctx, 22, false); ctx.fillStyle = '#334155';
+      studyLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 32));
+      by += studyLines.length * 32 + 12;
+    }
+    y += bodyH + 8;
   }
 
   // 页脚
@@ -9883,18 +9969,28 @@ function mergeSmart(local, cloud) {
     const dsCloud = cloud.daySummaries || {};
     const atLocal = local.daySummaryAt || {};
     const atCloud = cloud.daySummaryAt || {};
+    const toObj = v => (v && typeof v === 'object')
+      ? { life: String(v.life || ''), study: String(v.study || '') }
+      : { life: String(v || ''), study: '' };
     const dsMerged = {};
     const atMerged = {};
     new Set([...Object.keys(dsLocal), ...Object.keys(dsCloud)]).forEach(k => {
-      const lv = String(dsLocal[k] || '').trim();
-      const cv = String(dsCloud[k] || '').trim();
-      if (!lv && !cv) return;
-      if (!lv) { dsMerged[k] = dsCloud[k]; atMerged[k] = +atCloud[k] || 0; return; }
-      if (!cv) { dsMerged[k] = dsLocal[k]; atMerged[k] = +atLocal[k] || 0; return; }
+      const lo = toObj(dsLocal[k]);
+      const co = toObj(dsCloud[k]);
+      const lEmpty = !lo.life.trim() && !lo.study.trim();
+      const cEmpty = !co.life.trim() && !co.study.trim();
+      if (lEmpty && cEmpty) return;
       const la = +atLocal[k] || 0;
       const ca = +atCloud[k] || 0;
-      if (ca > la) { dsMerged[k] = dsCloud[k]; atMerged[k] = ca; }
-      else { dsMerged[k] = dsLocal[k]; atMerged[k] = la; }
+      let base = lo, other = co, at = la;
+      if (lEmpty) { base = co; other = lo; at = ca; }
+      else if (cEmpty) { base = lo; other = co; at = la; }
+      else if (ca > la) { base = co; other = lo; at = ca; }
+      const out = {
+        life: base.life.trim() ? base.life : other.life,
+        study: base.study.trim() ? base.study : other.study
+      };
+      if (out.life.trim() || out.study.trim()) { dsMerged[k] = out; atMerged[k] = at || la || ca; }
     });
     result.daySummaries = dsMerged;
     result.daySummaryAt = atMerged;
