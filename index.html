@@ -2570,16 +2570,19 @@ function defaultTasksFor(childId, dateStr) {
     const sciName = dow === 6 ? '科学知识点复习'
                   : dow === 0 ? '科学错题巩固'
                   : '科学知识点';
-    return [
-    t('学校作业', 30),
+    const yilinTasks = [
     t('Missy作业', 20),
     t(langName, 25),
     t(sciName, 15),
     t('数学练习', 15),
     t('听播客', 30),
-    t('自由活动', null, 'rest'),
-    t('洗漱睡觉', null, 'rest'),
   ];
+  // 学校作业：2026-12-13 ~ 2027-01-04 暂停，2027-01-05 起恢复
+  const _ds = dateStr || '';
+  if (!(_ds >= TASK_ADJ_FROM && _ds < YILIN_HOMEWORK_BACK)) {
+    yilinTasks.unshift(t('学校作业', 30));
+  }
+  return yilinTasks;
   }
   if (childId === 'yanxi') {
     // 第五项按星期交替：1/3/5/7（周一、三、五、日）语文阅读理解；2/4/6（周二、四、六）英语语法
@@ -2593,14 +2596,12 @@ function defaultTasksFor(childId, dateStr) {
     const kuaiduName = dow === 6 ? '四五快读复习' : dow === 0 ? '阅读作文学习' : '四五快读新字';
     const wwName = dow === 6 ? 'WW单词复习' : dow === 0 ? '英语语法复习' : 'WW单词练习';
     return [
-      t('4 Koobits', 20),
-      t('1 Mission', 15),
+      t('4K1M', 35),
+      t('多邻国', 15),
       t(kuaiduName, 15),
       t(wwName, 15),
       isReadComprehension ? t('语文阅读理解', 15) : t('英语语法', 15),
       t('一页计算题', 15),
-      t('自由玩耍', null, 'rest'),
-      t('洗漱睡觉', null, 'rest'),
     ];
   }
   if (childId === 'qiannuo') {
@@ -2618,8 +2619,6 @@ function defaultTasksFor(childId, dateStr) {
     tasks.push(isEngReading ? t('英语阅读练习', 15) : t('语文练习', 15));
     // 每周四固定：学校双语作业
     if (dow === 4) tasks.push(t('学校双语作业', 15));
-    tasks.push(t('自由玩耍', null, 'rest'));
-    tasks.push(t('洗漱睡觉', null, 'rest'));
     return tasks;
   }
   return [];
@@ -3952,7 +3951,85 @@ function migrateYanxiKoobits(obj) {
   }
 }
 
-// 同步李彦希周二固定课程：去掉 TTA AI，改为篮球 15:30-17:00
+// 2026-12-13 起的固定任务调整（幂等）
+// 1) 三个孩子都去掉「自由活动 / 自由玩耍」「洗漱睡觉」
+// 2) 李彦希「4 Koobits」+「1 Mission」合并为「4K1M」（35分钟），并新增「多邻国」（15分钟）
+// 3) 李怡霖暂停「学校作业」：2026-12-13 ~ 2027-01-04，2027-01-05 起恢复
+const TASK_ADJ_FROM = '2026-12-13';
+const YILIN_HOMEWORK_BACK = '2027-01-05';
+function applyTemplateUpdates20261213(obj) {
+  if (!obj || !obj.dates) return;
+  const REST_NAMES = ['自由活动', '自由玩耍', '洗漱睡觉'];
+  const KOOBITS_RE = /^(4\s*Koobits|1\s*Mission)$/i;
+  let changed = 0;
+  Object.keys(obj.dates).forEach(ds => {
+    if (ds < TASK_ADJ_FROM) return;
+    ['yilin', 'yanxi', 'qiannuo'].forEach(cid => {
+      const cd = obj.dates[ds] && obj.dates[ds][cid];
+      if (!cd || !Array.isArray(cd.tasks) || !cd.tasks.length) return;
+      let dayChanged = false;
+
+      // 1) 移除休息类固定任务
+      const len0 = cd.tasks.length;
+      cd.tasks = cd.tasks.filter(t => !(t && REST_NAMES.includes(String(t.name || '').trim())));
+      if (cd.tasks.length !== len0) dayChanged = true;
+
+      // 2) 李彦希：合并 4 Koobits + 1 Mission → 4K1M，并补多邻国
+      if (cid === 'yanxi') {
+        let has4K1M = cd.tasks.some(t => t && /^4K1M$/i.test(String(t.name || '').trim()));
+        let inserted = has4K1M;
+        const out = [];
+        cd.tasks.forEach(t => {
+          const nm = String((t && t.name) || '').trim();
+          if (KOOBITS_RE.test(nm)) {
+            if (!inserted) {
+              out.push({ id: uid(), name: '4K1M', duration: 35, type: 'study', done: false });
+              inserted = true;
+            }
+            dayChanged = true;
+            return;
+          }
+          out.push(t);
+        });
+        cd.tasks = out;
+        if (!has4K1M && !inserted) {
+          cd.tasks.unshift({ id: uid(), name: '4K1M', duration: 35, type: 'study', done: false });
+          dayChanged = true;
+        }
+        if (!cd.tasks.some(t => t && String(t.name || '').trim() === '多邻国')) {
+          cd.tasks.push({ id: uid(), name: '多邻国', duration: 15, type: 'study', done: false });
+          dayChanged = true;
+        }
+      }
+
+      // 3) 李怡霖：暂停/恢复学校作业
+      if (cid === 'yilin') {
+        const hasHomework = cd.tasks.some(t => t && String(t.name || '').trim() === '学校作业');
+        if (ds >= TASK_ADJ_FROM && ds < YILIN_HOMEWORK_BACK && hasHomework) {
+          cd.tasks = cd.tasks.filter(t => !(t && String(t.name || '').trim() === '学校作业'));
+          dayChanged = true;
+        } else if (ds >= YILIN_HOMEWORK_BACK && !hasHomework) {
+          cd.tasks.unshift({ id: uid(), name: '学校作业', duration: 30, type: 'study', done: false });
+          dayChanged = true;
+        }
+      }
+
+      if (dayChanged) {
+        // 记为一次手动改动，避免刷新合并时被云端旧模板顶回来
+        cd.taskSavedAt = Date.now();
+        cd.taskVer = (+cd.taskVer || 0) + 1;
+        changed++;
+      }
+    });
+  });
+  if (changed > 0) {
+    console.log('[applyTemplateUpdates20261213] 🔄 固定任务调整完成，共更新', changed, '项（孩子·天）');
+    obj._localTouchedAt = Date.now();
+    try { localStorage.setItem('sanwa_tasks', JSON.stringify(obj)); } catch(_) {}
+  }
+}
+
+
 // 幂等：用户手动改动/删除过的不动
 function syncYanxiTueClass(obj) {
   if (!obj || !obj.dates) return;
@@ -4529,6 +4606,7 @@ function loadState() {
       syncYilinTueThuLa(obj);
       syncYilinTueScience(obj);
       migrateYanxiKoobits(obj);
+      applyTemplateUpdates20261213(obj);
       syncYanxiTueClass(obj);
       syncTalToXueersi(obj);
       migratePointsSplit(obj);
@@ -9344,6 +9422,7 @@ async function pullFromGist() {
     syncYilinTueThuLa(merged);
     syncYilinTueScience(merged);
     migrateYanxiKoobits(merged);
+    applyTemplateUpdates20261213(merged);
     syncYanxiTueClass(merged);
     syncTalToXueersi(merged);
     migratePointsSplit(merged);
@@ -9481,6 +9560,7 @@ function finalizeMerge(cloudState, mergedDates, conflictDates, choices) {
   syncYilinTueThuLa(state);
   syncYilinTueScience(state);
   migrateYanxiKoobits(state);
+  applyTemplateUpdates20261213(state);
   syncYanxiTueClass(state);
   syncTalToXueersi(state);
   migratePointsSplit(state);
@@ -9614,6 +9694,7 @@ async function autoPullFromCloud() {
     syncYilinTueThuLa(merged);
     syncYilinTueScience(merged);
     migrateYanxiKoobits(merged);
+    applyTemplateUpdates20261213(merged);
     syncYanxiTueClass(merged);
     syncTalToXueersi(merged);
     migratePointsSplit(merged);
