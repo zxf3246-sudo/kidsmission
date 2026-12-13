@@ -224,18 +224,39 @@
   .rm-save-row .save-status { display: block; font-size: 10px; margin-top: 4px; line-height: 1.35; }
 
   /* 复盘第一部分：每日总结（一人一行） */
-  .rm-part-title { font-size: 15px; font-weight: 900; color: #6366f1; padding: 16px 0 4px; }
-  .rm-sum-rows { padding: 4px 0 2px; }
+  .rm-panel {
+    border-radius: 16px; padding: 14px 14px 12px; margin-bottom: 14px;
+    background: linear-gradient(180deg, #f4f6ff 0%, #fbfbff 100%);
+    border: 1px solid #e4e8f8;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 1px 3px rgba(15,23,42,.04);
+  }
+  .rm-panel-b {
+    background: linear-gradient(180deg, #f1faf9 0%, #fbfefe 100%);
+    border-color: #dcf0ec;
+  }
+  .rm-part-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 900; color: #4f46e5; padding: 0 0 10px;
+  }
+  .rm-part-title::before {
+    content: ''; width: 4px; height: 15px; border-radius: 2px;
+    background: linear-gradient(180deg, #6366f1, #a78bfa); flex: none;
+  }
+  .rm-panel-b .rm-part-title { color: #0f766e; }
+  .rm-panel-b .rm-part-title::before { background: linear-gradient(180deg, #14b8a6, #5eead4); }
+  .rm-sum-rows { display: flex; flex-direction: column; gap: 7px; padding: 2px 0 4px; }
   .rm-sum-row {
     display: grid; grid-template-columns: 92px 66px minmax(0, 1fr) minmax(0, 1.5fr);
-    gap: 10px; align-items: start; padding: 10px 0;
-    border-bottom: 1px dashed var(--c-border);
+    gap: 10px; align-items: start; padding: 10px 10px;
+    border-radius: 12px; border: 1px solid #e8ecf8;
+    background: rgba(255,255,255,.8);
+    transition: background .15s, border-color .15s, box-shadow .15s;
   }
-  .rm-sum-row:last-child { border-bottom: none; }
   .rm-sum-name {
-    padding: 8px 6px; border-radius: 10px; border: 1px solid var(--c-border);
+    padding: 8px 6px; border-radius: 10px; border: 1px solid #dfe4f3;
     background: #fff; font-size: 13px; font-weight: 800; color: #475569;
     font-family: inherit; cursor: pointer; transition: all .15s; align-self: start;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
   }
   .rm-sum-name.active {
     background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff;
@@ -245,10 +266,10 @@
   .rm-sum-name:hover { border-color: #a5b4fc; color: #4f46e5; }
   .rm-sum-name.active:hover { color: #fff; }
   .rm-sum-row.active {
-    background: linear-gradient(90deg, rgba(99,102,241,.07), rgba(99,102,241,0));
-    border-radius: 12px;
+    background: linear-gradient(90deg, #eef2ff, #f8f9ff);
+    border-color: #c7d2fe;
+    box-shadow: 0 2px 8px rgba(99,102,241,.1);
   }
-  .rm-sum-row { padding: 10px 8px; }
   .rm-pool-active {
     display: inline-block; margin-bottom: 8px; padding: 3px 10px;
     background: #eef2ff; color: #4f46e5; border-radius: 20px;
@@ -267,8 +288,8 @@
     resize: vertical; line-height: 1.5;
   }
   .rm-pool {
-    margin: 10px 0 4px; padding: 12px; border-radius: 12px;
-    background: #f8fafc; border: 1px dashed var(--c-border);
+    margin: 10px 0 0; padding: 11px 12px; border-radius: 12px;
+    background: #fff; border: 1px dashed #d9dff5;
   }
   .rm-pool-title { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 8px; line-height: 1.5; }
   /* 复盘矩阵里没有 --theme 变量，关键词条单独配色，保证底色可见 */
@@ -281,29 +302,57 @@
   }
   .rm-pool .kw-add { color: #6366f1; }
   /* 第二部分：积分 / 存款 表格 */
-  .rm-sub-title { font-size: 12px; font-weight: 800; color: #475569; margin: 12px 0 2px; }
-  .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
-  .rm-thead { padding: 6px 0; border-bottom: 1px solid var(--c-border); }
-  .rm-th { font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
-  .rm-th-name { text-align: left; }
-  .rm-tr { padding: 8px 0; border-bottom: 1px dashed var(--c-border); }
-  .rm-table .rm-tr:last-child { border-bottom: none; }
-  .rm-td-name { font-size: 13px; font-weight: 800; color: #1e293b; }
-  .rm-cell-input {
-    width: 100%; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--c-border);
-    background: #fff; font-size: 13px; font-family: inherit; text-align: center; color: #1e293b;
+  .rm-table-card {
+    background: #fff; border: 1px solid #e3eef1; border-radius: 12px;
+    padding: 4px 12px 8px; margin-top: 10px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.03);
   }
-  .rm-cell-input:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
-  .rm-td-total { text-align: center; font-size: 14px; font-weight: 900; color: #6366f1; }
+  .rm-table-card.dep { border-color: #e3eef1; }
+  .rm-sub-title {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 2px;
+  }
+  .rm-sub-title::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; background: #6366f1; flex: none;
+  }
+  .rm-table-card.dep .rm-sub-title::before { background: #14b8a6; }
+  .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .rm-thead {
+    padding: 6px 6px; margin-top: 4px; border-radius: 8px;
+    background: #f7f9fc; border-bottom: none;
+  }
+  .rm-th { font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
+  .rm-th-name { text-align: left; padding-left: 2px; }
+  .rm-tr { padding: 8px 6px; border-bottom: 1px dashed #eef2f7; }
+  .rm-table .rm-tr:last-child { border-bottom: none; }
+  .rm-td-name { font-size: 13px; font-weight: 800; color: #1e293b; padding-left: 2px; }
+  .rm-cell-input {
+    width: 100%; padding: 7px 4px; border-radius: 8px; border: 1px solid #e3e8f3;
+    background: #fdfdff; font-size: 13px; font-family: inherit; text-align: center; color: #1e293b;
+  }
+  .rm-cell-input:hover { border-color: #c7d2fe; }
+  .rm-cell-input:focus { outline: none; border-color: #a5b4fc; background: #fff; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+  .rm-td-total {
+    text-align: center; font-size: 13px; font-weight: 900; color: #4f46e5;
+    background: #eef2ff; border-radius: 8px; padding: 5px 2px;
+  }
+  .rm-table-card.dep .rm-td-total { color: #0f766e; background: #ecfdf5; }
+  .review-matrix .rm-save-row {
+    background: #f8fafc; border: 1px solid var(--c-border);
+    border-radius: 12px; padding: 10px 12px;
+  }
   .rm-cell .review-trend { color: #475569; }
   .rm-cell .trend-pill { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
   @media (max-width: 640px) {
-    .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); }
+    .rm-panel { padding: 12px 10px 10px; border-radius: 14px; }
+    .rm-part-title { font-size: 13px; padding-bottom: 8px; }
+    .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); padding: 9px 8px; }
     .rm-sum-text { grid-column: 1 / -1; }
-    .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px 4px; }
     .rm-th { font-size: 10px; }
     .rm-td-name { font-size: 11px; }
     .rm-cell-input { padding: 6px 2px; font-size: 12px; }
+    .rm-td-total { font-size: 12px; padding: 5px 1px; }
   }
 
   /* ====== 月报视图 ====== */
@@ -6213,7 +6262,8 @@ function renderReviewMatrix(dateStr) {
       ${cols.map(t => `<div class="rm-th">${t}</div>`).join('')}
     </div>`;
 
-  const pointsTable = `<div class="rm-sub-title">积分</div>
+  const pointsTable = `<div class="rm-table-card">
+    <div class="rm-sub-title">积分</div>
     <div class="rm-table">
       ${tableHead(['增加积分', '减少积分', '积分兑换', '总积分'])}
       ${kids.map(k => `
@@ -6227,9 +6277,11 @@ function renderReviewMatrix(dateStr) {
             oninput="updateReview('${k.c.id}','redeemPoints',this.value,false)" onblur="updateReview('${k.c.id}','redeemPoints',this.value,true)"></div>
           <div class="rm-td-total">${k.cumulativePoints > 0 ? '+' : ''}${k.cumulativePoints}</div>
         </div>`).join('')}
-    </div>`;
+    </div>
+  </div>`;
 
-  const savingsTable = `<div class="rm-sub-title">存款</div>
+  const savingsTable = `<div class="rm-table-card dep">
+    <div class="rm-sub-title">存款</div>
     <div class="rm-table">
       ${tableHead(['增加存款', '减少存款', '存款兑换', '总存款'])}
       ${kids.map(k => `
@@ -6243,9 +6295,12 @@ function renderReviewMatrix(dateStr) {
             oninput="updateReview('${k.c.id}','savingsRedeem',this.value,false)" onblur="updateReview('${k.c.id}','savingsRedeem',this.value,true)"></div>
           <div class="rm-td-total">S$${k.cumulativeSavings}</div>
         </div>`).join('')}
-    </div>`;
+    </div>
+  </div>`;
 
-  const part2 = `<div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}`;
+  const part2 = `<div class="rm-panel rm-panel-b">
+    <div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}
+  </div>`;
 
   const saveRow = `<div class="rm-row rm-save-row">
       <div class="rm-label">保存</div>
@@ -6261,7 +6316,8 @@ function renderReviewMatrix(dateStr) {
 
   // 第一部分：每日总结（一人一行：名字 / 表现关键词 / 手写总结，横向排列）
   const activeKid = kids.find(x => x.c.id === reviewActiveChild) || kids[0];
-  const summarySection = `<div class="rm-part-title">📝 一、每日总结</div>
+  const summarySection = `<div class="rm-panel">
+    <div class="rm-part-title">📝 一、每日总结</div>
     <div class="rm-sum-rows">
       ${kids.map(k => `
         <div class="rm-sum-row${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}">
@@ -6290,7 +6346,8 @@ function renderReviewMatrix(dateStr) {
         <button class="kw-add" onclick="addSummaryKeywordItem()">＋ 添加关键词</button>
         <button class="kw-del-mode${kwDelMode ? ' active' : ''}" onclick="toggleKwDelMode()">${kwDelMode ? '✔ 完成删除' : '✏ 删除关键词'}</button>
       </div>
-    </div>`;
+    </div>
+  </div>`;
 
   return `<div class="review-matrix">
     ${summarySection}
