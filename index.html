@@ -260,6 +260,8 @@
   .rm-day-field { margin-top: 9px; }
   .rm-day-field:first-child { margin-top: 0; }
   .rm-day-field:first-child .rm-day-text { padding-bottom: 10px; }
+  .rm-day-text.life { min-height: 72px; }
+  .rm-day-text.study { min-height: 156px; }
   .rm-day-label {
     display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
     margin: 0 0 5px 2px; font-size: 12px; font-weight: 800; color: #475569;
@@ -6610,12 +6612,12 @@ function renderReviewMatrix(dateStr) {
               oninput="onDaySleepInput(this)" onblur="saveDaySleep(this.value)">
           </span>
         </div>
-        <textarea class="rm-day-text" id="daySummaryLife" placeholder="生活方面：习惯、情绪、作息、家务、运动……"
+        <textarea class="rm-day-text life" id="daySummaryLife" placeholder="生活方面：习惯、情绪、作息、家务、运动……"
           oninput="onDayPartInput('life', this)" onblur="saveDayPart('life', this.value)">${escapeHtml(dayAgg.life)}</textarea>
       </div>
       <div class="rm-day-field">
         <div class="rm-day-label">📚 学习</div>
-        <textarea class="rm-day-text" id="daySummaryStudy" placeholder="学习方面：完成情况、专注度、问题与调整……"
+        <textarea class="rm-day-text study" id="daySummaryStudy" placeholder="学习方面：完成情况、专注度、问题与调整……"
           oninput="onDayPartInput('study', this)" onblur="saveDayPart('study', this.value)">${escapeHtml(dayAgg.study)}</textarea>
       </div>
       <div class="rm-day-save-wrap">
