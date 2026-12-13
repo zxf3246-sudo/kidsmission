@@ -227,7 +227,7 @@
   .rm-part-title { font-size: 15px; font-weight: 900; color: #6366f1; padding: 16px 0 4px; }
   .rm-sum-rows { padding: 4px 0 2px; }
   .rm-sum-row {
-    display: grid; grid-template-columns: 92px minmax(0, 1.1fr) minmax(0, 1.6fr);
+    display: grid; grid-template-columns: 92px 66px minmax(0, 1fr) minmax(0, 1.5fr);
     gap: 10px; align-items: start; padding: 10px 0;
     border-bottom: 1px dashed var(--c-border);
   }
@@ -255,6 +255,12 @@
     font-size: 11px; font-weight: 600;
   }
   .rm-sum-kw { display: flex; flex-wrap: wrap; gap: 4px; min-height: 34px; align-content: flex-start; }
+  .rm-sum-score {
+    width: 100%; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--c-border);
+    background: #fff; font-size: 13px; font-weight: 800; text-align: center;
+    color: #1e293b; font-family: inherit;
+  }
+  .rm-sum-score:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
   .rm-sum-text {
     width: 100%; min-height: 72px; padding: 8px; border-radius: 8px;
     border: 1px solid var(--c-border); font-size: 13px; font-family: inherit;
@@ -277,7 +283,7 @@
   .rm-cell .review-trend { color: #475569; }
   .rm-cell .trend-pill { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
   @media (max-width: 640px) {
-    .rm-sum-row { grid-template-columns: 78px minmax(0, 1fr); }
+    .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); }
     .rm-sum-text { grid-column: 1 / -1; }
   }
 
@@ -6202,12 +6208,6 @@ function renderReviewMatrix(dateStr) {
       <div class="rm-value ${k.pointsVal < 0 ? 'warn' : ''}">${k.pointsVal > 0 ? '+' : ''}${k.pointsVal}</div>
       <div class="rm-sub">基础 ${basePointsOf(k.review)} ＋获得－扣除－兑奖</div>`));
 
-  const scoreRow = row('今日评分（0-100）', cells(k => `
-      <input type="number" class="rm-input" id="rv-score-${k.c.id}" value="${k.scoreVal === null ? '' : k.scoreVal}" min="0" max="100" placeholder="未评"
-        oninput="updateReview('${k.c.id}','score',this.value,false)"
-        onblur="updateReview('${k.c.id}','score',this.value,true)">
-      <div class="rm-sub">${k.scoreVal === null ? '未评' : '/ 100'}</div>`));
-
   const photoRow = row('📷 复盘照片', cells(k => k.photo
     ? `<div class="rm-photo-wrap"><img class="rm-photo" src="${k.photo}" alt="复盘照片" onclick="window.open(this.src)"><button class="btn-photo-del" onclick="removeReviewPhoto('${k.c.id}')">🗑 删除</button></div>`
     : `<label class="btn-photo-upload">📷 上传<input type="file" accept="image/*" style="display:none" onchange="handleReviewPhoto('${k.c.id}', this.files[0]); this.value=''"></label>`));
@@ -6242,6 +6242,11 @@ function renderReviewMatrix(dateStr) {
       ${kids.map(k => `
         <div class="rm-sum-row${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}">
           <button class="rm-sum-name${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}" onclick="setReviewActive('${k.c.id}')">${k.c.name}</button>
+          <input type="number" class="rm-sum-score" id="rv-score-${k.c.id}" value="${k.scoreVal === null ? '' : k.scoreVal}" min="0" max="100" placeholder="评分"
+            title="今日评分（0-100）"
+            onfocus="setReviewActiveQuiet('${k.c.id}')"
+            oninput="updateReview('${k.c.id}','score',this.value,false)"
+            onblur="updateReview('${k.c.id}','score',this.value,true)">
           <div class="rm-sum-kw" id="rmSumKw-${k.c.id}">${k.keywords.length
             ? k.keywords.map(kw => `<span class="kw-chip sel" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}</span>`).join('')
             : '<span class="rm-sub">未选择关键词</span>'}</div>
@@ -6271,7 +6276,6 @@ function renderReviewMatrix(dateStr) {
     ${cumSavingsRow}
     ${pointsDetailRow}
     ${totalPointsRow}
-    ${scoreRow}
     ${photoRow}
     ${rewardRow}
     ${otherRow}
