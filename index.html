@@ -244,6 +244,29 @@
   }
   .rm-panel-b .rm-part-title { color: #0f766e; }
   .rm-panel-b .rm-part-title::before { background: linear-gradient(180deg, #14b8a6, #5eead4); }
+  .rm-panel-c {
+    background: linear-gradient(180deg, #fffaef 0%, #fffefb 100%);
+    border-color: #f4e5c6;
+  }
+  .rm-panel-c .rm-part-title { color: #b45309; }
+  .rm-panel-c .rm-part-title::before { background: linear-gradient(180deg, #f59e0b, #fcd34d); }
+  .rm-day-wrap { position: relative; margin-top: 6px; }
+  .rm-day-text {
+    width: 100%; min-height: 116px; padding: 10px 10px 34px; border-radius: 10px;
+    border: 1px solid #f0e2c8; background: #fff; font-size: 13px; font-family: inherit;
+    line-height: 1.6; resize: none; color: var(--c-text);
+  }
+  .rm-day-text:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(245,158,11,.14); }
+  .rm-day-save-wrap { position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
+  .rm-day-status { font-size: 10px; font-weight: 600; color: #94a3b8; }
+  .rm-day-btn {
+    border: none; border-radius: 8px; padding: 4px 9px; font-size: 10px; font-weight: 700;
+    font-family: inherit; color: #fff; cursor: pointer; line-height: 1.2;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    box-shadow: 0 1px 4px rgba(245,158,11,.35); transition: all .15s;
+  }
+  .rm-day-btn:hover { box-shadow: 0 2px 8px rgba(245,158,11,.5); }
+  .rm-day-btn:disabled { opacity: .7; cursor: default; }
   .rm-sum-rows { display: flex; flex-direction: column; gap: 7px; padding: 2px 0 4px; }
   .rm-sum-row {
     display: grid; grid-template-columns: 92px 66px minmax(0, 1fr) minmax(0, 1.5fr);
@@ -3358,6 +3381,45 @@ async function uploadReviewNow(btn) {
   if (typeof renderChildren === 'function') renderChildren(dateStr);
 }
 
+// 第三部分「每日总结」：当天整体手写总结（按日期存一份）
+let daySummaryTimer = null;
+function saveDaySummaryFor(dateStr, val) {
+  if (!dateStr) return;
+  state.daySummaries = state.daySummaries || {};
+  const t = String(val || '');
+  if (t.trim()) state.daySummaries[dateStr] = t;
+  else delete state.daySummaries[dateStr];
+  save();
+}
+function saveDaySummary(val) {
+  saveDaySummaryFor(document.getElementById('datePicker').value, val);
+}
+function onDaySummaryInput(el) {
+  // 记住输入时对应的日期，避免定时器把旧文字写到切换后的新日期上
+  const ds = document.getElementById('datePicker').value;
+  clearTimeout(daySummaryTimer);
+  daySummaryTimer = setTimeout(() => saveDaySummaryFor(ds, el.value), 700);
+  const st = document.getElementById('daySummaryStatus');
+  if (st) st.textContent = '待同步';
+}
+async function uploadDaySummary(btn) {
+  const el = document.getElementById('daySummaryInput');
+  clearTimeout(daySummaryTimer);
+  saveDaySummary(el ? el.value : '');
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  const before = state._lastUploadAt || 0;
+  try { await uploadToGist({ silent: true }); } catch (e) { console.error('uploadDaySummary failed:', e); }
+  const ok = (state._lastUploadAt || 0) > before;
+  showToast(ok ? '✅ 已同步到云端' : '⚠ 同步失败，请检查网络后重试');
+  const st = document.getElementById('daySummaryStatus');
+  if (st) st.textContent = ok ? '已同步' : '待同步';
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = ok ? '✓ 已同步' : '☁ 上传';
+    if (ok) setTimeout(() => { if (btn.isConnected) btn.textContent = '☁ 上传'; }, 1600);
+  }
+}
+
 // ====== 语音输入（Web Speech API + 中文纠错） ======
 let _recognition = null;
 let _voiceBuffer = '';
@@ -6358,10 +6420,24 @@ function renderReviewMatrix(dateStr) {
     <div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}
   </div>`;
 
+  // 第三部分：每日总结（当天整体手写总结）
+  const dayText = (state.daySummaries || {})[dateStr] || '';
+  const part3 = `<div class="rm-panel rm-panel-c">
+    <div class="rm-part-title">🗒 三、每日总结</div>
+    <div class="rm-day-wrap">
+      <textarea class="rm-day-text" id="daySummaryInput" placeholder="写下今天的整体情况、感受或明天要调整的地方……"
+        oninput="onDaySummaryInput(this)" onblur="saveDaySummary(this.value)">${escapeHtml(dayText)}</textarea>
+      <div class="rm-day-save-wrap">
+        <span class="rm-day-status" id="daySummaryStatus">自动保存</span>
+        <button class="rm-day-btn" onclick="uploadDaySummary(this)">☁ 上传</button>
+      </div>
+    </div>
+  </div>`;
+
   // 第一部分：每日总结（一人一行：名字 / 表现关键词 / 手写总结，横向排列）
   const activeKid = kids.find(x => x.c.id === reviewActiveChild) || kids[0];
   const summarySection = `<div class="rm-panel">
-    <div class="rm-part-title">📝 一、每日总结</div>
+    <div class="rm-part-title">📝 一、学习情况</div>
     <div class="rm-sum-rows">
       ${kids.map(k => `
         <div class="rm-sum-row${k.c.id === activeKid.c.id ? ' active' : ''}" data-child="${k.c.id}">
@@ -6402,6 +6478,7 @@ function renderReviewMatrix(dateStr) {
   return `<div class="review-matrix">
     ${summarySection}
     ${part2}
+    ${part3}
   </div>`;
 }
 
@@ -9688,6 +9765,8 @@ function mergeSmart(local, cloud) {
   result.weekEdits = { ...((cloud.weekEdits) || {}), ...((local.weekEdits) || {}) };
   result.meetings = { ...((cloud.meetings) || {}), ...((local.meetings) || {}) };
   result.goals = { ...((cloud.goals) || {}), ...((local.goals) || {}) };
+  // 复盘「每日总结」：按日期整段手写，两端合并，本地优先
+  result.daySummaries = { ...((cloud.daySummaries) || {}), ...((local.daySummaries) || {}) };
   const ALL = ['yilin','yanxi','qiannuo'];
   
   cloudDates.forEach(d => {
