@@ -338,9 +338,19 @@
   }
   .rm-table-card.dep .rm-td-total { color: #0f766e; background: #ecfdf5; }
   .review-matrix .rm-save-row {
-    background: #f8fafc; border: 1px solid var(--c-border);
+    background: #f8fafc; border: 1px solid var(--c-border); border-bottom: 1px solid var(--c-border);
     border-radius: 12px; padding: 10px 12px;
   }
+  /* 复盘矩阵没有 --theme 变量，上传按钮/状态文字单独配色，避免白字透明底 */
+  .review-matrix .btn-save-review {
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff; box-shadow: 0 2px 6px rgba(99,102,241,.28);
+  }
+  .review-matrix .btn-save-review:hover {
+    box-shadow: 0 4px 10px rgba(99,102,241,.38);
+  }
+  .review-matrix .save-status { color: #64748b; font-weight: 600; }
+  .review-matrix .save-status.unsaved { color: #b45309; }
   .rm-cell .review-trend { color: #475569; }
   .rm-cell .trend-pill { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
   @media (max-width: 640px) {
