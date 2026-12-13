@@ -3997,7 +3997,9 @@ function applyTemplateUpdates20261213(obj) {
           dayChanged = true;
         }
         if (!cd.tasks.some(t => t && String(t.name || '').trim() === '多邻国')) {
-          cd.tasks.push({ id: uid(), name: '多邻国', duration: 15, type: 'study', done: false });
+          const dl = { id: uid(), name: '多邻国', duration: 15, type: 'study', done: false };
+          const i4 = cd.tasks.findIndex(t => t && /^4K1M$/i.test(String(t.name || '').trim()));
+          if (i4 >= 0) cd.tasks.splice(i4 + 1, 0, dl); else cd.tasks.push(dl);
           dayChanged = true;
         }
       }
