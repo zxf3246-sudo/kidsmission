@@ -7860,7 +7860,25 @@ async function exportReview() {
       if (cur > 0) kwRows++;
     }
 
+    // 今日已完成任务（打了对号的），用紧凑的绿色小标签展示
+    const doneTasks = (cd.tasks || [])
+      .filter(t => t && t.done)
+      .map(t => String(t.name || '').trim())
+      .filter(Boolean);
+    let doneRows = 0;
+    if (doneTasks.length) {
+      setFont(ctx, 16, true);
+      let cur = 0;
+      doneTasks.forEach(n => {
+        const w = ctx.measureText('✓ ' + n).width + 22;
+        if (cur + w > CW - 56) { doneRows++; cur = w; }
+        else cur += w + 8;
+      });
+      if (cur > 0) doneRows++;
+    }
+
     let cH = 110; // 头部（头像 + 名字 + 评分环）
+    if (doneRows) cH += 34 + doneRows * 36; // 今日已完成
     if (kwRows) cH += kwRows * 54 + 52; // 今日表现关键词
     if (summaryLines.length) cH += summaryLines.length * 38 + 74; // 学习情况
     if (cd.reviewSavedAt) cH += 30;
@@ -7931,6 +7949,25 @@ async function exportReview() {
     ctx.fillText('/100', ringX, ringY+10);
     ctx.textAlign = 'left';
     cy += 78;
+
+    // 今日已完成任务（紧凑绿色标签，自动换行）
+    if (doneTasks.length) {
+      setFont(ctx, 16, true); ctx.fillStyle = '#15803d';
+      ctx.fillText(`✅ 今日完成 ${doneTasks.length} 项`, x0+28, cy); cy += 28;
+      const chipH = 28, gapX = 8, gapY = 8;
+      let cx = x0+28, cyy = cy;
+      setFont(ctx, 16, true);
+      doneTasks.forEach(n => {
+        const label = '✓ ' + n;
+        const cw = ctx.measureText(label).width + 22;
+        if (cx + cw > x0 + CW - 28) { cx = x0+28; cyy += chipH + gapY; }
+        imgRoundRect(ctx, cx, cyy, cw, chipH, 14); ctx.fillStyle = '#dcfce7'; ctx.fill();
+        ctx.fillStyle = '#15803d';
+        ctx.fillText(label, cx + 11, cyy + 5);
+        cx += cw + gapX;
+      });
+      cy = cyy + chipH + 14;
+    }
 
     // 今日表现关键词（选中即展示，标签样式，版面扩大）
     if (kw.length) {
