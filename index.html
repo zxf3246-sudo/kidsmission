@@ -3395,9 +3395,17 @@ let daySummaryTimer = null;
 function saveDaySummaryFor(dateStr, val) {
   if (!dateStr) return;
   state.daySummaries = state.daySummaries || {};
+  state.daySummaryAt = state.daySummaryAt || {};
   const t = String(val || '');
-  if (t.trim()) state.daySummaries[dateStr] = t;
-  else delete state.daySummaries[dateStr];
+  if (t.trim()) {
+    state.daySummaries[dateStr] = t;
+    state.daySummaryAt[dateStr] = Date.now();
+  } else {
+    delete state.daySummaries[dateStr];
+    delete state.daySummaryAt[dateStr];
+  }
+  // 标记本地有新改动，拉取云端时不会被旧数据顶掉，并会尽快回传
+  state._localTouchedAt = Date.now();
   save();
 }
 function saveDaySummary(val) {
@@ -9867,8 +9875,30 @@ function mergeSmart(local, cloud) {
   result.weekEdits = { ...((cloud.weekEdits) || {}), ...((local.weekEdits) || {}) };
   result.meetings = { ...((cloud.meetings) || {}), ...((local.meetings) || {}) };
   result.goals = { ...((cloud.goals) || {}), ...((local.goals) || {}) };
-  // 复盘「每日总结」：按日期整段手写，两端合并，本地优先
-  result.daySummaries = { ...((cloud.daySummaries) || {}), ...((local.daySummaries) || {}) };
+  // 复盘「每日总结」：按日期合并
+  // 空字符串视为无内容（旧版本可能存过空值），避免本机空值把云端刚上传的总结覆盖掉；
+  // 两端都有内容时按日期时间戳取较新的一方，没有时间戳再保持本地优先
+  {
+    const dsLocal = local.daySummaries || {};
+    const dsCloud = cloud.daySummaries || {};
+    const atLocal = local.daySummaryAt || {};
+    const atCloud = cloud.daySummaryAt || {};
+    const dsMerged = {};
+    const atMerged = {};
+    new Set([...Object.keys(dsLocal), ...Object.keys(dsCloud)]).forEach(k => {
+      const lv = String(dsLocal[k] || '').trim();
+      const cv = String(dsCloud[k] || '').trim();
+      if (!lv && !cv) return;
+      if (!lv) { dsMerged[k] = dsCloud[k]; atMerged[k] = +atCloud[k] || 0; return; }
+      if (!cv) { dsMerged[k] = dsLocal[k]; atMerged[k] = +atLocal[k] || 0; return; }
+      const la = +atLocal[k] || 0;
+      const ca = +atCloud[k] || 0;
+      if (ca > la) { dsMerged[k] = dsCloud[k]; atMerged[k] = ca; }
+      else { dsMerged[k] = dsLocal[k]; atMerged[k] = la; }
+    });
+    result.daySummaries = dsMerged;
+    result.daySummaryAt = atMerged;
+  }
   const ALL = ['yilin','yanxi','qiannuo'];
   
   cloudDates.forEach(d => {
