@@ -283,10 +283,25 @@
   }
   .rm-sum-score:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
   .rm-sum-text {
-    width: 100%; min-height: 72px; padding: 8px; border-radius: 8px;
+    width: 100%; min-height: 84px; padding: 8px 8px 32px; border-radius: 8px;
     border: 1px solid var(--c-border); font-size: 13px; font-family: inherit;
-    resize: vertical; line-height: 1.5;
+    resize: none; line-height: 1.5;
   }
+  .rm-sum-text-wrap { position: relative; }
+  .rm-inline-save {
+    position: absolute; right: 7px; bottom: 7px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .rm-inline-status { font-size: 10px; font-weight: 600; color: #94a3b8; }
+  .rm-inline-status.unsaved { color: #b45309; }
+  .rm-inline-btn {
+    border: none; border-radius: 8px; padding: 4px 9px; font-size: 10px; font-weight: 700;
+    font-family: inherit; color: #fff; cursor: pointer; line-height: 1.2;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    box-shadow: 0 1px 4px rgba(99,102,241,.3); transition: all .15s;
+  }
+  .rm-inline-btn:hover { box-shadow: 0 2px 8px rgba(99,102,241,.45); }
+  .rm-inline-btn:disabled { opacity: .7; cursor: default; }
   .rm-pool {
     margin: 10px 0 0; padding: 11px 12px; border-radius: 12px;
     background: #fff; border: 1px dashed #d9dff5;
@@ -315,6 +330,15 @@
   .rm-sub-title::before {
     content: ''; width: 6px; height: 6px; border-radius: 50%; background: #6366f1; flex: none;
   }
+  .rm-sub-save {
+    margin-left: auto; border: 1px solid #c7d2fe; border-radius: 8px;
+    background: #eef2ff; color: #4f46e5; font-size: 10px; font-weight: 700;
+    font-family: inherit; padding: 3px 9px; cursor: pointer; transition: all .15s;
+  }
+  .rm-sub-save:hover { background: #e0e7ff; }
+  .rm-sub-save:disabled { opacity: .65; cursor: default; }
+  .rm-table-card.dep .rm-sub-save { border-color: #99f6e4; background: #ecfdf5; color: #0f766e; }
+  .rm-table-card.dep .rm-sub-save:hover { background: #d1fae5; }
   .rm-table-card.dep .rm-sub-title::before { background: #14b8a6; }
   .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
   .rm-thead {
@@ -357,7 +381,8 @@
     .rm-panel { padding: 12px 10px 10px; border-radius: 14px; }
     .rm-part-title { font-size: 13px; padding-bottom: 8px; }
     .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); padding: 9px 8px; }
-    .rm-sum-text { grid-column: 1 / -1; }
+    .rm-sum-text-wrap { grid-column: 1 / -1; }
+    .rm-sum-text { min-height: 96px; }
     .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px 4px; }
     .rm-th { font-size: 10px; }
     .rm-td-name { font-size: 11px; }
@@ -3310,6 +3335,27 @@ async function saveReview(childId) {
   } catch (e) {
     console.error('Auto upload after saveReview failed:', e);
   }
+}
+
+// 复盘页「☁ 上传」：先保存本地并标记已同步，再直接上传云端（不先拉取，避免云端旧数据覆盖手改内容）
+async function uploadReviewNow(btn) {
+  const dateStr = document.getElementById('datePicker').value;
+  const today = (state.dates && state.dates[dateStr]) || {};
+  CHILDREN.forEach(c => {
+    const cd = today[c.id];
+    if (!cd) return;
+    const hadDirty = isDirty(c.id, 'review');
+    cd.reviewSavedAt = Date.now();
+    if (hadDirty) cd.reviewVer = (+cd.reviewVer || 0) + 1;
+    clearDirty(c.id, 'review');
+  });
+  save();
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  const before = state._lastUploadAt || 0;
+  try { await uploadToGist({ silent: true }); } catch (e) { console.error('uploadReviewNow failed:', e); }
+  const ok = (state._lastUploadAt || 0) > before;
+  showToast(ok ? '✅ 已同步到云端' : '⚠ 同步失败，请检查网络后重试');
+  if (typeof renderChildren === 'function') renderChildren(dateStr);
 }
 
 // ====== 语音输入（Web Speech API + 中文纠错） ======
@@ -6273,7 +6319,7 @@ function renderReviewMatrix(dateStr) {
     </div>`;
 
   const pointsTable = `<div class="rm-table-card">
-    <div class="rm-sub-title">积分</div>
+    <div class="rm-sub-title">积分<button class="rm-sub-save" onclick="uploadReviewNow(this)" title="保存并同步到云端">☁ 上传</button></div>
     <div class="rm-table">
       ${tableHead(['增加积分', '减少积分', '积分兑换', '总积分'])}
       ${kids.map(k => `
@@ -6291,7 +6337,7 @@ function renderReviewMatrix(dateStr) {
   </div>`;
 
   const savingsTable = `<div class="rm-table-card dep">
-    <div class="rm-sub-title">存款</div>
+    <div class="rm-sub-title">存款<button class="rm-sub-save" onclick="uploadReviewNow(this)" title="保存并同步到云端">☁ 上传</button></div>
     <div class="rm-table">
       ${tableHead(['增加存款', '减少存款', '存款兑换', '总存款'])}
       ${kids.map(k => `
@@ -6312,18 +6358,6 @@ function renderReviewMatrix(dateStr) {
     <div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}
   </div>`;
 
-  const saveRow = `<div class="rm-row rm-save-row">
-      <div class="rm-label">保存</div>
-      <div class="rm-cells">${kids.map(k => {
-        const status = k.dirty
-          ? `<span class="save-status unsaved">✏ 有未保存更改</span>`
-          : k.savedAt
-            ? `<span class="save-status">📌 ${fmtTime(k.savedAt)} 已保存</span>`
-            : `<span class="save-status unsaved">⚠ 尚未保存</span>`;
-        return `<div class="rm-cell"><button class="btn-save-review" onclick="saveReview('${k.c.id}')">☁ 上传</button>${status}</div>`;
-      }).join('')}</div>
-    </div>`;
-
   // 第一部分：每日总结（一人一行：名字 / 表现关键词 / 手写总结，横向排列）
   const activeKid = kids.find(x => x.c.id === reviewActiveChild) || kids[0];
   const summarySection = `<div class="rm-panel">
@@ -6340,9 +6374,15 @@ function renderReviewMatrix(dateStr) {
           <div class="rm-sum-kw" id="rmSumKw-${k.c.id}">${k.keywords.length
             ? k.keywords.map(kw => `<span class="kw-chip sel" onclick="toggleReviewKeyword('${k.c.id}','${escapeAttr(kw)}')">${escapeHtml(kw)}</span>`).join('')
             : '<span class="rm-sub">未选择关键词</span>'}</div>
-          <textarea class="rm-sum-text" id="rv-summary-${k.c.id}" rows="3" placeholder="记录今天的表现亮点、问题、改进点……"
-            onfocus="setReviewActiveQuiet('${k.c.id}')"
-            onblur="updateReview('${k.c.id}','summary',this.value)">${escapeHtml(k.summary)}</textarea>
+          <div class="rm-sum-text-wrap">
+            <textarea class="rm-sum-text" id="rv-summary-${k.c.id}" rows="3" placeholder="记录今天的表现亮点、问题、改进点……"
+              onfocus="setReviewActiveQuiet('${k.c.id}')"
+              onblur="updateReview('${k.c.id}','summary',this.value)">${escapeHtml(k.summary)}</textarea>
+            <div class="rm-inline-save">
+              <span class="rm-inline-status${k.dirty ? ' unsaved' : ''}">${k.dirty ? '待同步' : (k.savedAt ? '已同步' : '未同步')}</span>
+              <button class="rm-inline-btn" onclick="saveReview('${k.c.id}')" title="保存并同步到云端">☁ 上传</button>
+            </div>
+          </div>
         </div>`).join('')}
     </div>
     <div class="rm-pool" id="rmPool">
@@ -6362,7 +6402,6 @@ function renderReviewMatrix(dateStr) {
   return `<div class="review-matrix">
     ${summarySection}
     ${part2}
-    ${saveRow}
   </div>`;
 }
 
