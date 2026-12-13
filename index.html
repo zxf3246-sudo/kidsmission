@@ -6207,21 +6207,6 @@ function renderReviewMatrix(dateStr) {
     };
   });
 
-  const cells = fn => kids.map(fn).join('');
-  const row = (label, cellsHtml, extra) => `
-    <div class="rm-row">
-      <div class="rm-label">${label}</div>
-      <div class="rm-cells">${cellsHtml}</div>
-      ${extra || ''}
-    </div>`;
-
-  const head = `<div class="rm-head">${kids.map(k => `
-      <div class="rm-col-head">
-        <span class="avatar" style="${k.c.avatarImg ? 'background:none;background-image:none;box-shadow:none;' : ''}">${k.c.avatarImg ? `<img src="${k.c.avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">` : k.c.emoji}</span>
-        <span class="rm-col-name">${k.c.name}</span>
-        <span class="rm-col-grade">${k.c.grade}</span>
-      </div>`).join('')}</div>`;
-
   // 第二部分：积分与存款（每人一行，四列）
   const tableHead = cols => `<div class="rm-thead">
       <div class="rm-th rm-th-name">孩子</div>
@@ -6261,21 +6246,6 @@ function renderReviewMatrix(dateStr) {
     </div>`;
 
   const part2 = `<div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}`;
-
-  const photoRow = row('📷 复盘照片', cells(k => k.photo
-    ? `<div class="rm-photo-wrap"><img class="rm-photo" src="${k.photo}" alt="复盘照片" onclick="window.open(this.src)"><button class="btn-photo-del" onclick="removeReviewPhoto('${k.c.id}')">🗑 删除</button></div>`
-    : `<label class="btn-photo-upload">📷 上传<input type="file" accept="image/*" style="display:none" onchange="handleReviewPhoto('${k.c.id}', this.files[0]); this.value=''"></label>`));
-
-  const rewardRow = row('今日奖惩', cells(k => `
-      <input type="text" class="rm-input" id="rv-reward-${k.c.id}" value="${escapeHtml(k.reward)}" placeholder="如：看动画20分钟"
-        onblur="updateReview('${k.c.id}','reward',this.value)">
-      <div class="rm-sub">留空表示无</div>`));
-
-  const otherRow = row('🌟 其他事项', cells(k => `
-      <textarea class="rm-textarea" id="rv-other-${k.c.id}" rows="2" placeholder="运动、阅读、帮家务、和朋友玩……"
-        onblur="updateReview('${k.c.id}','other',this.value)">${escapeHtml(k.other)}</textarea>`));
-
-  const trendRow = row('本周趋势', cells(k => k.trend || '<span class="rm-sub">—</span>'));
 
   const saveRow = `<div class="rm-row rm-save-row">
       <div class="rm-label">保存</div>
@@ -6325,11 +6295,6 @@ function renderReviewMatrix(dateStr) {
   return `<div class="review-matrix">
     ${summarySection}
     ${part2}
-    ${head}
-    ${photoRow}
-    ${rewardRow}
-    ${otherRow}
-    ${trendRow}
     ${saveRow}
   </div>`;
 }
