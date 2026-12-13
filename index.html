@@ -280,11 +280,30 @@
     box-shadow: 0 1px 4px rgba(99,102,241,.3);
   }
   .rm-pool .kw-add { color: #6366f1; }
+  /* 第二部分：积分 / 存款 表格 */
+  .rm-sub-title { font-size: 12px; font-weight: 800; color: #475569; margin: 12px 0 2px; }
+  .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .rm-thead { padding: 6px 0; border-bottom: 1px solid var(--c-border); }
+  .rm-th { font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
+  .rm-th-name { text-align: left; }
+  .rm-tr { padding: 8px 0; border-bottom: 1px dashed var(--c-border); }
+  .rm-table .rm-tr:last-child { border-bottom: none; }
+  .rm-td-name { font-size: 13px; font-weight: 800; color: #1e293b; }
+  .rm-cell-input {
+    width: 100%; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--c-border);
+    background: #fff; font-size: 13px; font-family: inherit; text-align: center; color: #1e293b;
+  }
+  .rm-cell-input:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+  .rm-td-total { text-align: center; font-size: 14px; font-weight: 900; color: #6366f1; }
   .rm-cell .review-trend { color: #475569; }
   .rm-cell .trend-pill { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
   @media (max-width: 640px) {
     .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); }
     .rm-sum-text { grid-column: 1 / -1; }
+    .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .rm-th { font-size: 10px; }
+    .rm-td-name { font-size: 11px; }
+    .rm-cell-input { padding: 6px 2px; font-size: 12px; }
   }
 
   /* ====== 月报视图 ====== */
@@ -2940,6 +2959,28 @@ function calcCumulativeSavings(childId, dateStr) {
   return total;
 }
 
+// 存款拆分（增加 / 减少 / 兑换）：兼容旧的单一 savings 字段
+// 旧数据：savings 为当天净额，正数视为增加、负数视为减少
+function savingsParts(r) {
+  if (!r) return { add: 0, sub: 0, redeem: 0 };
+  const hasSplit = r.savingsAdd !== undefined || r.savingsSub !== undefined || r.savingsRedeem !== undefined;
+  if (hasSplit) {
+    return {
+      add: +r.savingsAdd || 0,
+      sub: +r.savingsSub || 0,
+      redeem: +r.savingsRedeem || 0
+    };
+  }
+  const s = +r.savings || 0;
+  return { add: s > 0 ? s : 0, sub: s < 0 ? -s : 0, redeem: 0 };
+}
+
+// 写回当天净存款，保证累计存款/导出等旧逻辑无需改动
+function syncReviewSavings(r) {
+  const p = savingsParts(r);
+  r.savings = p.add - p.sub - p.redeem;
+}
+
 // 今日积分拆分（基础/获得/扣除/兑奖）与旧数据迁移
 // 今日积分 = 基础 + 获得 − 扣除 − 兑奖（写回 review.points，供累计/导出/月报统一使用）
 // 每日固定基础积分：默认 7 分/天，复盘界面不再显示（无需手动填写）
@@ -3019,6 +3060,9 @@ function updateReview(childId, field, value, rerender) {
     cd.review[field] = value;
   } else if (field === 'savings') {
     cd.review.savings = value === '' ? 0 : (+value || 0);
+  } else if (field === 'savingsAdd' || field === 'savingsSub' || field === 'savingsRedeem') {
+    cd.review[field] = value === '' ? 0 : (+value || 0);
+    syncReviewSavings(cd.review);
   } else if (field === 'score') {
     if (value === '') cd.review.score = null;
     else { const n = +value; cd.review.score = (isNaN(n)?null:Math.max(0, Math.min(100, n))); }
@@ -6138,6 +6182,7 @@ function renderReviewMatrix(dateStr) {
     const taskDonePct = tasks.length ? Math.round(doneCnt / tasks.length * 100) : 0;
     const scoreVal = (review.score !== null && review.score !== undefined && !isNaN(review.score)) ? review.score : null;
     const pointsVal = basePointsOf(review) + (+review.earnPoints || 0) - (+review.deductPoints || 0) - (+review.redeemPoints || 0);
+    const sp = savingsParts(review);
     return {
       c, cd, review,
       studySharePct, restSharePct, taskDonePct, scoreVal, pointsVal,
@@ -6147,6 +6192,7 @@ function renderReviewMatrix(dateStr) {
       earnReason: review.earnReason || '',
       deductReason: review.deductReason || '',
       redeemReason: review.redeemReason || '',
+      savingsAdd: sp.add, savingsSub: sp.sub, savingsRedeem: sp.redeem,
       savingsVal: review.savings || 0,
       cumulativePoints: calcCumulativePoints(c.id, dateStr),
       cumulativeSavings: calcCumulativeSavings(c.id, dateStr),
@@ -6176,37 +6222,45 @@ function renderReviewMatrix(dateStr) {
         <span class="rm-col-grade">${k.c.grade}</span>
       </div>`).join('')}</div>`;
 
-  const cumPointsRow = row('累计积分', cells(k => `
-      <div class="rm-value ${k.cumulativePoints < 0 ? 'warn' : (k.cumulativePoints === 0 ? 'empty' : '')}">${k.cumulativePoints > 0 ? '+' : ''}${k.cumulativePoints}</div>
-      <div class="rm-sub">含今日</div>`));
+  // 第二部分：积分与存款（每人一行，四列）
+  const tableHead = cols => `<div class="rm-thead">
+      <div class="rm-th rm-th-name">孩子</div>
+      ${cols.map(t => `<div class="rm-th">${t}</div>`).join('')}
+    </div>`;
 
-  const savingsRow = row('今日存款', cells(k => `
-      <input type="number" class="rm-input" id="rv-savings-${k.c.id}" value="${k.savingsVal}" placeholder="0"
-        oninput="updateReview('${k.c.id}','savings',this.value,false)"
-        onblur="updateReview('${k.c.id}','savings',this.value,true)">
-      <div class="rm-sub">正负均可</div>`));
+  const pointsTable = `<div class="rm-sub-title">积分</div>
+    <div class="rm-table">
+      ${tableHead(['增加积分', '减少积分', '积分兑换', '总积分'])}
+      ${kids.map(k => `
+        <div class="rm-tr">
+          <div class="rm-td-name">${k.c.name}</div>
+          <div><input type="number" class="rm-cell-input" id="rv-earn-${k.c.id}" value="${k.earnVal}" placeholder="0"
+            oninput="updateReview('${k.c.id}','earnPoints',this.value,false)" onblur="updateReview('${k.c.id}','earnPoints',this.value,true)"></div>
+          <div><input type="number" class="rm-cell-input" id="rv-deduct-${k.c.id}" value="${k.deductVal}" placeholder="0"
+            oninput="updateReview('${k.c.id}','deductPoints',this.value,false)" onblur="updateReview('${k.c.id}','deductPoints',this.value,true)"></div>
+          <div><input type="number" class="rm-cell-input" id="rv-redeem-${k.c.id}" value="${k.redeemVal}" placeholder="0"
+            oninput="updateReview('${k.c.id}','redeemPoints',this.value,false)" onblur="updateReview('${k.c.id}','redeemPoints',this.value,true)"></div>
+          <div class="rm-td-total">${k.cumulativePoints > 0 ? '+' : ''}${k.cumulativePoints}</div>
+        </div>`).join('')}
+    </div>`;
 
-  const cumSavingsRow = row('累计存款', cells(k => `
-      <div class="rm-value ${k.cumulativeSavings < 0 ? 'warn' : (k.cumulativeSavings === 0 ? 'empty' : '')}">S$${k.cumulativeSavings}</div>
-      <div class="rm-sub">含今日</div>`));
+  const savingsTable = `<div class="rm-sub-title">存款</div>
+    <div class="rm-table">
+      ${tableHead(['增加存款', '减少存款', '存款兑换', '总存款'])}
+      ${kids.map(k => `
+        <div class="rm-tr">
+          <div class="rm-td-name">${k.c.name}</div>
+          <div><input type="number" class="rm-cell-input" id="rv-savadd-${k.c.id}" value="${k.savingsAdd}" placeholder="0"
+            oninput="updateReview('${k.c.id}','savingsAdd',this.value,false)" onblur="updateReview('${k.c.id}','savingsAdd',this.value,true)"></div>
+          <div><input type="number" class="rm-cell-input" id="rv-savsub-${k.c.id}" value="${k.savingsSub}" placeholder="0"
+            oninput="updateReview('${k.c.id}','savingsSub',this.value,false)" onblur="updateReview('${k.c.id}','savingsSub',this.value,true)"></div>
+          <div><input type="number" class="rm-cell-input" id="rv-savred-${k.c.id}" value="${k.savingsRedeem}" placeholder="0"
+            oninput="updateReview('${k.c.id}','savingsRedeem',this.value,false)" onblur="updateReview('${k.c.id}','savingsRedeem',this.value,true)"></div>
+          <div class="rm-td-total">S$${k.cumulativeSavings}</div>
+        </div>`).join('')}
+    </div>`;
 
-  const pointsDetailRow = row('积分明细（获得 / 扣除 / 兑奖）', cells(k => `
-      <div class="rm-pr"><span class="rm-pr-l">获得</span><input type="number" class="rm-input rm-num earn" id="rv-earn-${k.c.id}" value="${k.earnVal}" placeholder="0"
-        oninput="updateReview('${k.c.id}','earnPoints',this.value,false)" onblur="updateReview('${k.c.id}','earnPoints',this.value,true)"></div>
-      <input type="text" class="rm-input rm-reason" id="rv-earn-r-${k.c.id}" value="${escapeAttr(k.earnReason)}" placeholder="理由"
-        onblur="updateReview('${k.c.id}','earnReason',this.value)">
-      <div class="rm-pr"><span class="rm-pr-l">扣除</span><input type="number" class="rm-input rm-num deduct" id="rv-deduct-${k.c.id}" value="${k.deductVal}" placeholder="0"
-        oninput="updateReview('${k.c.id}','deductPoints',this.value,false)" onblur="updateReview('${k.c.id}','deductPoints',this.value,true)"></div>
-      <input type="text" class="rm-input rm-reason" id="rv-deduct-r-${k.c.id}" value="${escapeAttr(k.deductReason)}" placeholder="理由"
-        onblur="updateReview('${k.c.id}','deductReason',this.value)">
-      <div class="rm-pr"><span class="rm-pr-l">兑奖</span><input type="number" class="rm-input rm-num redeem" id="rv-redeem-${k.c.id}" value="${k.redeemVal}" placeholder="0"
-        oninput="updateReview('${k.c.id}','redeemPoints',this.value,false)" onblur="updateReview('${k.c.id}','redeemPoints',this.value,true)"></div>
-      <input type="text" class="rm-input rm-reason" id="rv-redeem-r-${k.c.id}" value="${escapeAttr(k.redeemReason)}" placeholder="理由"
-        onblur="updateReview('${k.c.id}','redeemReason',this.value)">`));
-
-  const totalPointsRow = row('今日积分合计', cells(k => `
-      <div class="rm-value ${k.pointsVal < 0 ? 'warn' : ''}">${k.pointsVal > 0 ? '+' : ''}${k.pointsVal}</div>
-      <div class="rm-sub">基础 ${basePointsOf(k.review)} ＋获得－扣除－兑奖</div>`));
+  const part2 = `<div class="rm-part-title">💰 二、积分与存款</div>${pointsTable}${savingsTable}`;
 
   const photoRow = row('📷 复盘照片', cells(k => k.photo
     ? `<div class="rm-photo-wrap"><img class="rm-photo" src="${k.photo}" alt="复盘照片" onclick="window.open(this.src)"><button class="btn-photo-del" onclick="removeReviewPhoto('${k.c.id}')">🗑 删除</button></div>`
@@ -6270,12 +6324,8 @@ function renderReviewMatrix(dateStr) {
 
   return `<div class="review-matrix">
     ${summarySection}
+    ${part2}
     ${head}
-    ${cumPointsRow}
-    ${savingsRow}
-    ${cumSavingsRow}
-    ${pointsDetailRow}
-    ${totalPointsRow}
     ${photoRow}
     ${rewardRow}
     ${otherRow}
