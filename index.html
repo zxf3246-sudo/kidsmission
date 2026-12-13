@@ -6129,7 +6129,6 @@ function renderChildren(dateStr) {
           <span class="rc-name">${c.name}</span>
           <span class="rc-animal">${c.animal||''}</span>
           <span class="rc-grade">${c.grade}</span>
-          ${starRatingHtml(c.id, review.stars || 0)}
         </div>
         <div class="mini-stats">
           <div class="mini-stat study">
@@ -6143,23 +6142,6 @@ function renderChildren(dateStr) {
           <div class="mini-stat done">
             <div class="ms-head"><span>任务完成</span><span class="ms-pct">${taskDonePct}%</span></div>
             <div class="ms-bar"><div class="ms-bar-fill" style="width:${taskDonePct}%"></div></div>
-          </div>
-        </div>
-        <div class="review-stats">
-          <div class="stat-cell">
-            <div class="stat-label">上课时长</div>
-            <div class="stat-value ${classMin===0?'empty':''}">${fmtDur(classMin)}</div>
-            <div class="stat-sub">系统自动</div>
-          </div>
-          <div class="stat-cell">
-            <div class="stat-label">自学时长</div>
-            <div class="stat-value ${selfStudyMin===0?'empty':''}">${fmtDur(selfStudyMin)}</div>
-            <div class="stat-sub">任务手动合计</div>
-          </div>
-          <div class="stat-cell">
-            <div class="stat-label">累计时长</div>
-            <div class="stat-value ${totalStudyMin>budget.study?'warn':''}" style="${totalStudyMin>budget.study?'color:#dc2626':''}">${fmtDur(totalStudyMin)}</div>
-            <div class="stat-sub">预算 ${fmtDur(budget.study)}${totalStudyMin>budget.study?' · 超时':''}</div>
           </div>
         </div>
         <div class="review-points">
