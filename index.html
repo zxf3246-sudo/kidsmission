@@ -546,7 +546,7 @@
     word-break: break-word;
   }
   /* 月报文字可手动编辑 */
-  .month-editable { outline: none; border-radius: 8px; padding: 3px 5px; margin: 0 -5px;
+  .month-editable { outline: none; border-radius: 8px; padding: 3px 5px; margin: 0 -5px; white-space: pre-wrap;
     border: 1px dashed transparent; transition: background .15s, border-color .15s; cursor: text; }
   .month-editable:hover { background: rgba(99,102,241,.05); border-color: #c7d2fe; }
   .month-editable:focus { background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
@@ -4994,12 +4994,12 @@ const MONTH_SUBJECTS = [
   {
     key: 'math', name: '数学', icon: '🔢', color: '#2563eb',
     terms: ['数学','计算','口算','应用题','乘法','口诀','koobits','mission','奥数','思维题','算式','一页','两页','2页'],
-    taskTerms: ['数学','计算','口算','应用题','乘法','口诀','koobits','mission','奥数','思维','一页','两页','2页']
+    taskTerms: ['数学','计算','口算','应用题','乘法','口诀','koobits','4k1m','mission','奥数','思维','一页','两页','2页']
   },
   {
     key: 'english', name: '英语', icon: '🔤', color: '#db2777',
-    terms: ['英语','missy','ww','wwk','单词','语法','音标','口语','听力','paper','英文','phonics','spelling','vocab'],
-    taskTerms: ['英语','missy','ww','wwk','单词','语法','音标','口语','听力','paper','英文','phonics','spelling','vocab']
+    terms: ['英语','missy','ww','wwk','单词','语法','音标','口语','听力','paper','英文','phonics','spelling','vocab','多邻国'],
+    taskTerms: ['英语','missy','ww','wwk','单词','语法','音标','口语','听力','paper','英文','phonics','spelling','vocab','多邻国']
   },
   {
     key: 'science', name: '科学', icon: '🔬', color: '#0891b2',
@@ -5617,6 +5617,120 @@ function assembleReport(segs, min, max, tail, seed, used) {
   return out.join('') + tailText;
 }
 
+// ====== 简报式总结：只列重点与原话要点，不写形容和套话 ======
+// 取每个孩子这段时间的复盘记录
+function briefReviews(childId, days) {
+  const out = [];
+  days.forEach(ds => {
+    const cd = state.dates[ds] && state.dates[ds][childId];
+    if (!cd) return;
+    const rev = cd.review || {};
+    out.push({
+      ds,
+      summary: String(rev.summary || '').trim(),
+      other: String(rev.other || '').trim(),
+      keywords: rev.keywords || [],
+      tasks: cd.tasks || []
+    });
+  });
+  return out;
+}
+function briefTrim(s, n) {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  return cnLen(t) > n ? t.slice(0, n) + '…' : t;
+}
+// 从家长写的复盘里挑句子：先去重，问题/进步句优先，按最近日期排
+function briefSentences(rows, limit, termFilter) {
+  const out = [], seen = new Set();
+  rows.slice().reverse().forEach(r => {
+    [r.summary, r.other].forEach(txt => {
+      splitSentences(txt).forEach(s => {
+        if (termFilter && termFilter.length && !matchesAny(s, termFilter)) return;
+        const key = s.replace(/[\s，。、：；""！？!?（）()]/g, '').slice(0, 12);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        out.push({ s: briefTrim(s, 46), hot: matchesAny(s, NEGATIVE_KEYWORDS) || matchesAny(s, POSITIVE_KEYWORDS) });
+      });
+    });
+  });
+  out.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0));
+  return out.slice(0, limit).map(x => x.s);
+}
+function briefStatLine(stats) {
+  const p = [`完成 ${stats.rate}%（${stats.done}/${stats.total} 项）`, `日均学习 ${fmtStudyAvg(stats.avgStudyMin)}`];
+  if (stats.points) p.push(`积分 ${stats.points > 0 ? '+' : ''}${stats.points}`);
+  return p.join(' · ');
+}
+function briefTopUndone(rows, limit, termFilter) {
+  const cnt = {};
+  rows.forEach(r => r.tasks.forEach(t => {
+    if (t.done || t.type === 'rest') return;
+    if (termFilter && termFilter.length && !matchesAny(t.name, termFilter)) return;
+    cnt[t.name] = (cnt[t.name] || 0) + 1;
+  }));
+  return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, limit);
+}
+function briefKidSummary(childId, days, stats) {
+  const rows = briefReviews(childId, days);
+  const lines = ['【数据】' + briefStatLine(stats)];
+  const kws = Object.keys(stats.kwCount).sort((a, b) => stats.kwCount[b] - stats.kwCount[a]).slice(0, 5);
+  if (kws.length) lines.push('【关键词】' + kws.join('、'));
+  const undone = briefTopUndone(rows, 3);
+  if (undone.length) lines.push('【未完成】' + undone.join('、'));
+  const sents = briefSentences(rows, 4);
+  if (sents.length) {
+    lines.push('【原话要点】');
+    sents.forEach(s => lines.push('· ' + s));
+  } else {
+    lines.push('【原话要点】没有留下文字复盘');
+  }
+  return lines.join('\n');
+}
+function briefSubjectReport(childId, days, sub) {
+  const rows = briefReviews(childId, days);
+  const isOther = sub.key === 'other';
+  const termFilter = isOther ? [].concat(...OTHER_FACETS.map(f => f.terms)) : (sub.terms || []);
+  const lines = [];
+  if (!isOther) {
+    let total = 0, done = 0, minutes = 0;
+    rows.forEach(r => r.tasks.forEach(t => {
+      if (!matchesAny(t.name, sub.taskTerms || termFilter)) return;
+      total++;
+      if (t.done) { done++; minutes += (+t.duration || 0); }
+    }));
+    if (total) lines.push(`完成 ${done}/${total} 项` + (minutes ? ` · 已用 ${fmtStudyAvg(minutes)}` : ''));
+    const undone = briefTopUndone(rows, 2, sub.taskTerms || termFilter);
+    if (undone.length) lines.push('未完成：' + undone.join('、'));
+  }
+  const sents = briefSentences(rows, 3, termFilter);
+  sents.forEach(s => lines.push('· ' + s));
+  return lines.length ? lines.join('\n') : '这段时间没有相关记录。';
+}
+const ISSUE_ACTIONS = {
+  accuracy: '做完先自查再交：符号、抄写、单位各看一遍',
+  focus: '每段先定完成量，中途不提醒，结束一起核对',
+  understanding: '每天挑 1 题让孩子讲思路，讲不通就回课本例题',
+  quantity: '任务拆成 20 分钟一块，做不完当天就减量',
+  attitude: '开始前先约定只做 10 分钟，做完再决定是否继续'
+};
+function briefStrategy(childId, days) {
+  const rows = briefReviews(childId, days);
+  const allText = rows.map(r => r.summary + ' ' + r.other + ' ' + r.keywords.join(' ')).join(' ');
+  const scored = ISSUE_CATS
+    .map(cat => ({ key: cat.key, n: countTerms(allText, cat.terms) }))
+    .filter(x => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+  const lines = [];
+  scored.slice(0, 2).forEach(x => lines.push('· ' + ISSUE_ACTIONS[x.key]));
+  const undone = briefTopUndone(rows, 2);
+  if (undone.length) lines.push(`· 先处理一直没完成的：${undone.join('、')}`);
+  if (!lines.length) {
+    lines.push('· 固定每天同一时间开始，先做最难的一科');
+    lines.push('· 完成后当天记一句，周末回看哪一步没做到');
+  }
+  return lines.join('\n');
+}
+
 // 生成某个孩子某科目/其他方面的月度总结（只给结论，不引用原句、不报次数）
 function buildSubjectReport(childId, days, sub, used) {
   const seed = seedOf(String(childId) + sub.key + (monthAnchor || ''));
@@ -6118,8 +6232,8 @@ function renderMonthReport() {
     const s = statsMap[c.id];
     const termCounts = {};
     const clean = pageDeduper;
-    const summary = clean(softenTerms(buildKidSummary(c.id, days, s, usedCopy), termCounts));
-    const strategy = buildStrategy(c.id, days, usedPlan);
+    const summary = briefKidSummary(c.id, days, s);
+    const strategy = briefStrategy(c.id, days);
     const kwHtml = Object.keys(s.kwCount)
       .sort((a, b) => s.kwCount[b] - s.kwCount[a])
       .slice(0, 6)
@@ -6140,7 +6254,7 @@ function renderMonthReport() {
     </div>`;
     let blocks = '';
     monthSubjectsFor(c.id).forEach(sub => {
-      const auto = clean(softenTerms(buildSubjectReport(c.id, days, sub, usedCopy), termCounts));
+      const auto = briefSubjectReport(c.id, days, sub);
       const blockKey = 'subj:' + sub.key;
       const edited = isMonthEdited(c.id, blockKey);
       const text = monthText(c.id, blockKey, auto);
@@ -6413,8 +6527,8 @@ function renderWeekReport() {
     const s = statsMap[c.id];
     const termCounts = {};
     const clean = pageDeduper;
-    const summary = weekify(clean(softenTerms(buildKidSummary(c.id, days, s, usedCopy), termCounts)));
-    const otherSummary = weekify(clean(softenTerms(buildSubjectReport(c.id, days, WEEK_OTHER_SUB, usedCopy), termCounts)));
+    const summary = weekify(briefKidSummary(c.id, days, s));
+    const otherSummary = weekify(briefSubjectReport(c.id, days, WEEK_OTHER_SUB));
     const kwHtml = Object.keys(s.kwCount)
       .sort((a, b) => s.kwCount[b] - s.kwCount[a])
       .slice(0, 6)
@@ -7501,14 +7615,18 @@ function drawCoverImage(ctx, img, x, y, w, h) {
 
 function imgWrap(ctx, text, maxW) {
   if (!text) return [''];
-  const chars = String(text).split('');
-  const lines = []; let line = '';
-  for (let i = 0; i < chars.length; i++) {
-    const test = line + chars[i];
-    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = chars[i]; }
-    else line = test;
-  }
-  lines.push(line);
+  const lines = [];
+  String(text).split('\n').forEach(para => {
+    if (!para) { lines.push(''); return; }
+    const chars = para.split('');
+    let line = '';
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = chars[i]; }
+      else line = test;
+    }
+    lines.push(line);
+  });
   return lines;
 }
 
@@ -8279,12 +8397,12 @@ async function exportMonth() {
     const termCounts = {};
     const clean = exportDeduper;
     setFont(mctx, 14, false);
-    const sumLines = imgWrap(mctx, '本月总评：' + monthText(c.id, 'sum', clean(softenTerms(buildKidSummary(c.id, days, s, usedExport), termCounts))), innerW);
+    const sumLines = imgWrap(mctx, '本月总评：' + monthText(c.id, 'sum', briefKidSummary(c.id, days, s)), innerW);
     setFont(mctx, 14, false);
-    const stratLines = imgWrap(mctx, '策略改进：' + monthText(c.id, 'strategy', buildStrategy(c.id, days, usedPlanExport)), innerW);
+    const stratLines = imgWrap(mctx, '策略改进：' + monthText(c.id, 'strategy', briefStrategy(c.id, days)), innerW);
     const blocks = monthSubjectsFor(c.id).map(sub => {
       setFont(mctx, 13, false);
-      return { sub: sub, lines: imgWrap(mctx, monthText(c.id, 'subj:' + sub.key, clean(softenTerms(buildSubjectReport(c.id, days, sub, usedExport), termCounts))), innerW) };
+      return { sub: sub, lines: imgWrap(mctx, monthText(c.id, 'subj:' + sub.key, briefSubjectReport(c.id, days, sub)), innerW) };
     });
     let cH = 24 + 36 + 32; // 上内边距 + 名字行 + 统计小字行
     blocks.forEach(b => { cH += 22 + b.lines.length * 24 + 12; });
@@ -8423,8 +8541,8 @@ async function exportWeekReport() {
     const termCounts = {};
     const clean = exportDeduper;
     setFont(mctx, 14, false);
-    const sumLines = imgWrap(mctx, '📚 学习总结：' + weekText(c.id, 'sum', weekify(clean(softenTerms(buildKidSummary(c.id, days, s, usedExport), termCounts)))), innerW);
-    const otherLines = imgWrap(mctx, '🌱 其他总结：' + weekText(c.id, 'other', weekify(clean(softenTerms(buildSubjectReport(c.id, days, WEEK_OTHER_SUB, usedExport), termCounts)))), innerW);
+    const sumLines = imgWrap(mctx, '📚 学习总结：' + weekText(c.id, 'sum', weekify(briefKidSummary(c.id, days, s))), innerW);
+    const otherLines = imgWrap(mctx, '🌱 其他总结：' + weekText(c.id, 'other', weekify(briefSubjectReport(c.id, days, WEEK_OTHER_SUB))), innerW);
     let cH = 24 + 36 + 32;
     cH += sumLines.length * 26 + 14;
     cH += otherLines.length * 26 + 14;
