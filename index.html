@@ -254,14 +254,14 @@
   .rm-day-text {
     width: 100%; min-height: 116px; padding: 10px 10px 34px; border-radius: 10px;
     border: 1px solid #f0e2c8; background: #fff; font-size: 13px; font-family: inherit;
-    line-height: 1.6; resize: none; color: var(--c-text);
+    line-height: 1.5; resize: none; color: var(--c-text);
   }
   .rm-day-text:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(245,158,11,.14); }
   .rm-day-field { margin-top: 9px; }
   .rm-day-field:first-child { margin-top: 0; }
   .rm-day-field:first-child .rm-day-text { padding-bottom: 10px; }
   .rm-day-text.life { min-height: 72px; }
-  .rm-day-text.study { min-height: 156px; }
+  .rm-day-text.study { min-height: 210px; }
   .rm-day-label {
     display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
     margin: 0 0 5px 2px; font-size: 12px; font-weight: 800; color: #475569;
@@ -371,13 +371,13 @@
   /* 第二部分：积分 / 存款 表格 */
   .rm-table-card {
     background: #fff; border: 1px solid #e3eef1; border-radius: 12px;
-    padding: 4px 12px 8px; margin-top: 10px;
+    padding: 2px 9px 4px; margin-top: 7px;
     box-shadow: 0 1px 2px rgba(15,23,42,.03);
   }
   .rm-table-card.dep { border-color: #e3eef1; }
   .rm-sub-title {
     display: flex; align-items: center; gap: 7px;
-    font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 2px;
+    font-size: 12px; font-weight: 800; color: #334155; margin: 4px 0 0;
   }
   .rm-sub-title::before {
     content: ''; width: 6px; height: 6px; border-radius: 50%; background: #6366f1; flex: none;
@@ -392,25 +392,25 @@
   .rm-table-card.dep .rm-sub-save { border-color: #99f6e4; background: #ecfdf5; color: #0f766e; }
   .rm-table-card.dep .rm-sub-save:hover { background: #d1fae5; }
   .rm-table-card.dep .rm-sub-title::before { background: #14b8a6; }
-  .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .rm-thead, .rm-tr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
   .rm-thead {
-    padding: 6px 6px; margin-top: 4px; border-radius: 8px;
+    padding: 3px 6px; margin-top: 2px; border-radius: 8px;
     background: #f7f9fc; border-bottom: none;
   }
   .rm-th { font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
   .rm-th-name { text-align: left; padding-left: 2px; }
-  .rm-tr { padding: 8px 6px; border-bottom: 1px dashed #eef2f7; }
+  .rm-tr { padding: 3px 6px; border-bottom: 1px dashed #eef2f7; }
   .rm-table .rm-tr:last-child { border-bottom: none; }
-  .rm-td-name { font-size: 13px; font-weight: 800; color: #1e293b; padding-left: 2px; }
+  .rm-td-name { font-size: 12px; font-weight: 800; color: #1e293b; padding-left: 2px; }
   .rm-cell-input {
-    width: 100%; padding: 7px 4px; border-radius: 8px; border: 1px solid #e3e8f3;
-    background: #fdfdff; font-size: 13px; font-family: inherit; text-align: center; color: #1e293b;
+    width: 100%; padding: 4px 3px; border-radius: 8px; border: 1px solid #e3e8f3;
+    background: #fdfdff; font-size: 12px; font-family: inherit; text-align: center; color: #1e293b;
   }
   .rm-cell-input:hover { border-color: #c7d2fe; }
   .rm-cell-input:focus { outline: none; border-color: #a5b4fc; background: #fff; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
   .rm-td-total {
-    text-align: center; font-size: 13px; font-weight: 900; color: #4f46e5;
-    background: #eef2ff; border-radius: 8px; padding: 5px 2px;
+    text-align: center; font-size: 12px; font-weight: 900; color: #4f46e5;
+    background: #eef2ff; border-radius: 8px; padding: 3px 2px;
   }
   .rm-table-card.dep .rm-td-total { color: #0f766e; background: #ecfdf5; }
   .review-matrix .rm-save-row {
@@ -435,11 +435,11 @@
     .rm-sum-row { grid-template-columns: 78px 62px minmax(0, 1fr); padding: 9px 8px; }
     .rm-sum-text-wrap { grid-column: 1 / -1; }
     .rm-sum-text { min-height: 96px; }
-    .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px 4px; }
+    .rm-thead, .rm-tr { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 5px; padding: 3px 4px; }
     .rm-th { font-size: 10px; }
     .rm-td-name { font-size: 11px; }
-    .rm-cell-input { padding: 6px 2px; font-size: 12px; }
-    .rm-td-total { font-size: 12px; padding: 5px 1px; }
+    .rm-cell-input { padding: 3px 2px; font-size: 11px; }
+    .rm-td-total { font-size: 11px; padding: 3px 1px; }
   }
 
   /* ====== 月报视图 ====== */
@@ -8244,35 +8244,35 @@ async function exportReview() {
   ctx.fillText('💰 积分与存款', x0, y + 6);
   y += 44;
 
-  const tableBlockH = 22 + 32 + 26 + 3 * 42 + 18 + 32 + 26 + 3 * 42 + 18;
+  const tableBlockH = 16 + 26 + 18 + 3 * 34 + 8 + 26 + 18 + 3 * 34 + 12;
   imgRoundRect(ctx, x0, y, CW, tableBlockH, 18); ctx.fillStyle = '#fff'; ctx.fill();
-  let ty = y + 22;
+  let ty = y + 16;
 
   const drawTable = (title, color, cols, rows) => {
-    setFont(ctx, 18, true); ctx.fillStyle = color;
-    ctx.fillText(title, tInnerX, ty); ty += 32;
-    setFont(ctx, 13, false); ctx.fillStyle = '#94a3b8';
+    setFont(ctx, 16, true); ctx.fillStyle = color;
+    ctx.fillText(title, tInnerX, ty); ty += 26;
+    setFont(ctx, 11, false); ctx.fillStyle = '#94a3b8';
     ctx.fillText('孩子', tInnerX, ty);
     cols.forEach((t, i) => {
       ctx.fillText(t, tInnerX + tNameW + i * tColW + tColW / 2 - ctx.measureText(t).width / 2, ty);
     });
-    ty += 22;
+    ty += 18;
     rows.forEach(rw => {
-      setFont(ctx, 17, true); ctx.fillStyle = '#1e293b';
-      ctx.fillText(rw.name, tInnerX, ty + 9);
+      setFont(ctx, 15, true); ctx.fillStyle = '#1e293b';
+      ctx.fillText(rw.name, tInnerX, ty + 7);
       rw.vals.forEach((v, i) => {
         const tx = tInnerX + tNameW + i * tColW + tColW / 2;
         if (i === 3) {
-          setFont(ctx, 17, true); ctx.fillStyle = rw.totalColor;
-          ctx.fillText(v, tx - ctx.measureText(v).width / 2, ty + 9);
+          setFont(ctx, 15, true); ctx.fillStyle = rw.totalColor;
+          ctx.fillText(v, tx - ctx.measureText(v).width / 2, ty + 7);
         } else {
-          setFont(ctx, 17, false); ctx.fillStyle = '#475569';
-          ctx.fillText(String(v), tx - ctx.measureText(String(v)).width / 2, ty + 9);
+          setFont(ctx, 15, false); ctx.fillStyle = '#475569';
+          ctx.fillText(String(v), tx - ctx.measureText(String(v)).width / 2, ty + 7);
         }
       });
-      ty += 42;
+      ty += 34;
     });
-    ty += 10;
+    ty += 8;
   };
 
   drawTable('积分', '#4f46e5', ['增加积分', '减少积分', '积分兑换', '总积分'], CHILDREN.map(c => {
@@ -8305,14 +8305,14 @@ async function exportReview() {
     setFont(ctx, 22, false);
     const lifeLines = lifeTxt ? imgWrap(ctx, lifeTxt, CW - 48) : [];
     const studyLines = studyTxt ? imgWrap(ctx, studyTxt, CW - 48) : [];
-    let bodyH = 16;
+    let bodyH = 18;
     const showLife = lifeLines.length || studyLines.length;
-    if (showLife) bodyH += 30 + lifeLines.length * 32 + 12;
-    if (studyLines.length) bodyH += 30 + studyLines.length * 32 + 12;
+    if (showLife) bodyH += 32 + lifeLines.length * 34 + 14;
+    if (studyLines.length) bodyH += 32 + studyLines.length * 34 + 14;
     bodyH += 2;
     imgRoundRect(ctx, x0, y, CW, bodyH, 16); ctx.fillStyle = '#fff'; ctx.fill();
 
-    let by = y + 16;
+    let by = y + 18;
     if (showLife) {
       setFont(ctx, 20, true); ctx.fillStyle = '#0f766e';
       ctx.fillText('🌿 生活', x0 + 24, by);
@@ -8322,18 +8322,18 @@ async function exportReview() {
         ctx.fillText('😴 睡觉：' + sleepInfo, x0 + CW - 24, by + 5);
         ctx.textAlign = 'left';
       }
-      by += 30;
+      by += 32;
       setFont(ctx, 22, false); ctx.fillStyle = '#334155';
-      lifeLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 32));
-      by += lifeLines.length * 32 + 12;
+      lifeLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 34));
+      by += lifeLines.length * 34 + 14;
     }
     if (studyLines.length) {
       setFont(ctx, 20, true); ctx.fillStyle = '#4f46e5';
       ctx.fillText('📚 学习', x0 + 24, by);
-      by += 30;
+      by += 32;
       setFont(ctx, 22, false); ctx.fillStyle = '#334155';
-      studyLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 32));
-      by += studyLines.length * 32 + 12;
+      studyLines.forEach((ln, i) => ctx.fillText(ln, x0 + 24, by + i * 34));
+      by += studyLines.length * 34 + 14;
     }
     y += bodyH + 8;
   }
